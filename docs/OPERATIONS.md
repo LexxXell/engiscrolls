@@ -25,3 +25,5 @@ The optional AI adapter accepts scroll text and structured metadata as data and 
 ## Future scope
 
 A commercial marketplace could be evaluated independently of this registry. Payments, subscriptions, accounts, private distribution and automated scroll execution are outside the current design.
+
+GitHub blocks this workflow's event by default on public repositories. In the EngiScrolls repository, **Settings → Actions → Policies** must permit `pull_request_target` specifically for `.github/workflows/validate.yml`. Keep the workflow path scoped and verify a run on a test PR after policy changes.

@@ -46,3 +46,9 @@ export interface Catalog {
 }
 
 export const registry = 'https://github.com/Patternity/engiscrolls';
+
+export const initialCategories = [
+  'Software Engineering', 'Hardware Engineering', 'Networking', 'System Administration',
+  'Smart Home', 'Embedded Systems', 'Game Development', 'Game Integration',
+  'Artificial Intelligence', 'Research', 'Developer Tools', 'Security', 'Troubleshooting',
+];

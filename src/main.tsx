@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import Markdown from 'react-markdown';
 import { defaults, download, filterScrolls, safeLink, type Filters } from './catalog';
 import type { SourceInput } from './submit';
-import { registry, type Catalog, type Entry, type Scroll } from './model';
+import { initialCategories, registry, type Catalog, type Entry, type Scroll } from './model';
 import spec from '../specification/README.md?raw';
 import scrollTemplate from '../specification/SCROLL.template.md?raw';
 import metadataTemplate from '../specification/scroll.template.json?raw';
@@ -60,7 +60,7 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
   const items = state.status === 'ready' ? state.data.scrolls : [];
   const visible = filterScrolls(items, filters);
   const options = {
-    category: items.flatMap(item => item.metadata.categories),
+    category: [...initialCategories, ...items.flatMap(item => item.metadata.categories)],
     platform: items.flatMap(item => item.metadata.platforms ?? []),
     difficulty: ['Beginner', 'Intermediate', 'Advanced'],
     type: ['Implementation', 'Investigation', 'Configuration', 'Hardware integration', 'Software integration', 'Research', 'Troubleshooting', 'Auditing'],
@@ -71,8 +71,8 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
     <p className="lead">Find an approved revision for your engineering task.</p>
     <div className="filters">
       <label className="search">Search catalog<input type="search" value={filters.query} onChange={event => update('query', event.target.value)} placeholder="Title, author, platform, or keyword"/></label>
-      {(Object.keys(options) as (keyof typeof options)[]).map(key => <label key={key}>{key === 'type' ? 'Scroll type' : key[0].toUpperCase() + key.slice(1)}
-        <select value={filters[key]} onChange={event => update(key, event.target.value)}>
+      {(Object.keys(options) as (keyof typeof options)[]).map(key => <label key={key} htmlFor={'filter-' + key}><span>{key === 'type' ? 'Scroll type' : key[0].toUpperCase() + key.slice(1)}</span>
+        <select id={'filter-' + key} value={filters[key]} onChange={event => update(key, event.target.value)}>
           <option value="">All</option>{[...new Set(options[key])].sort().map(option => <option key={option}>{option}</option>)}
         </select></label>)}
       <label>Sort<select value={filters.sort} onChange={event => update('sort', event.target.value)}><option value="title">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="author">Author</option></select></label>

@@ -37,7 +37,7 @@ test('approved detail via isolated fixture, search, filters, sorting, exact copy
   await expect(page.getByRole('link', { name: 'Another fixture' })).toBeVisible();
   await page.getByLabel('Sort').selectOption('title-desc');
   await expect(page.locator('.result h2').first()).toHaveText('Demo Fixture');
-  await page.getByLabel('Platform', { exact: true }).selectOption('Linux');
+  await page.getByRole('combobox', { name: /^Platform/ }).selectOption('Linux');
   await expect(page.getByRole('link', { name: 'Another fixture' })).toHaveCount(0);
   await page.getByRole('searchbox').fill('xyz');
   await expect(page.getByRole('heading', { name: 'No matching scrolls' })).toBeVisible();
@@ -72,6 +72,7 @@ test('mobile layout, manifest generation and catalog retry', async ({ page }) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.route('**/catalog.json', route => route.fulfill({ status: 503 }));
   await page.goto('./#/catalog');
+  await page.reload();
   await expect(page.getByRole('alert')).toContainText('could not be loaded');
   await page.unroute('**/catalog.json');
   await page.getByRole('button', { name: 'Try again' }).click();
