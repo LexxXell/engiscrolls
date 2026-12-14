@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
+import { schemaBase, type PackageManifest } from '../src/package-model';
 import { markdown, revision, scroll } from './fixtures';
 
 const realPublished = Boolean(process.env.ENGISCROLLS_EXPECT_AUTHORING);
@@ -94,7 +95,7 @@ test('real package distribution, versioned schemas, human documentation and appr
   for (const [family, version] of [['manifest', '1.0.0'], ['manifest', '2.0.0'], ['registry', '2'], ['execution', '1.0.0'], ['requirements', '1.0.0']]) {
     const response = await request.get(`./schemas/${family}/${version}/schema.json`);
     expect(response.ok()).toBeTruthy();
-    expect((await response.json()).$id).toBe(response.url());
+    expect((await response.json()).$id).toBe(`${schemaBase}${family}/${version}/schema.json`);
   }
   await page.goto('./#/scroll/249921293/engineering-scroll-authoring');
   await page.reload();
@@ -133,4 +134,36 @@ test('real package distribution, versioned schemas, human documentation and appr
   expect(prompt).toContain('SKILL.md');
   expect(prompt.length).toBeLessThan(1100);
   expect(errors).toEqual([]);
+});
+
+test('version 2 Markdown highlights code and suppresses active or remote media', async ({ page }) => {
+  const manifest: PackageManifest = {
+    $schema: schemaBase + 'manifest/2.0.0/schema.json', schemaVersion: '2.0.0', id: 'demo',
+    version: '1.0.0', title: 'Versioned Markdown Fixture', description: 'Check the Markdown renderer.',
+    authors: ['Fixture Author'], license: 'MIT', type: 'Investigation', categories: ['Developer Tools'],
+    entrypoints: { readme: 'README.md', agents: 'AGENTS.md', skill: 'SKILL.md', scroll: 'SCROLL.md' },
+    requirements: 'requirements.json',
+  };
+  const entry = { ...scroll.entry, schemaVersion: 2,
+    source: { repository: scroll.entry.source.repository, repositoryId: scroll.entry.source.repositoryId, revision, packageRoot: '.' } };
+  const readme = [
+    '# Versioned document', '', '| Column |', '| --- |', '| Value |', '',
+    '```javascript', 'const value = 2;', '```', '',
+    '<script>alert(1)</script>', '', '<video src="https://example.invalid/video.mp4"></video>', '',
+    '<iframe src="https://example.invalid/unsafe"></iframe>', '', '![Tracking](https://example.invalid/tracking.svg)', '',
+    '[Unsafe](javascript:alert%281%29)',
+  ].join('\n');
+  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [{
+    ...scroll, entry, package: { manifest, readme, requirements: { operatingSystems: ['any'], architectures: ['any'],
+      agentCapabilities: [], tools: [], network: 'none' }, skill: '# Skill', inventory: [], archive: 'packages/demo.zip',
+      sha256: 'a'.repeat(64), images: {} },
+  }] } }));
+  const external: string[] = [];
+  page.on('request', request => { if (request.url().includes('example.invalid')) external.push(request.url()); });
+  await page.goto('./#/scroll/123/demo');
+  await expect(page.getByRole('table')).toBeVisible();
+  await expect(page.locator('.package-document .hljs-keyword')).toHaveText('const');
+  await expect(page.locator('.package-document script, .package-document iframe, .package-document img, .package-document video')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Unsafe', exact: true })).toHaveCount(0);
+  expect(external).toEqual([]);
 });
