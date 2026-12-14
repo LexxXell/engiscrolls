@@ -1,5 +1,7 @@
 import type { Scroll } from './model';
 
+export const scrollPath = (id: string) => `scroll/${id}/`;
+
 export interface Filters { query: string; category: string; platform: string; difficulty: string; type: string; sort: string }
 export const defaults: Filters = { query: '', category: '', platform: '', difficulty: '', type: '', sort: 'title' };
 
