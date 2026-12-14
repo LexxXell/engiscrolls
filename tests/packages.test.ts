@@ -10,8 +10,8 @@ import legacyRegistry from '../schemas/registry/1/schema.json';
 import executionSchema from '../schemas/execution/1.0.0/schema.json';
 import { createHash } from 'node:crypto';
 import { archivePackage } from '../scripts/distribute';
-import { classifyApproval } from '../scripts/approval';
-import { parseEntry } from '../scripts/policy';
+import { classifyApproval, pr13Attestation, pr13Recovery, type Comment, type MergedContribution } from '../scripts/approval';
+import { canSelfPublish, parseEntry } from '../scripts/policy';
 import { limits, readLocalPackage, readPackage, sha256, validatePackage, verifySvg } from '../scripts/validate-package';
 import { localReference, schemaBase } from '../src/package-model';
 import { blobId } from '../scripts/github';
@@ -139,7 +139,7 @@ test('role-specific approval is exact-head, prior to merge and attributable', ()
   const outsider = { id: 123, login: 'external', type: 'User' };
   const dates = { created_at: '2026-01-01', updated_at: '2026-01-01' };
   const merge = '2026-01-03';
-  const self = { user: maintainer, body: `EngiScrolls maintainer self-approval: ${revision}`, ...dates };
+  const self = { id: 1, user: maintainer, body: `EngiScrolls maintainer self-approval: ${revision}`, ...dates };
   const review = { user: maintainer, state: 'APPROVED', commit_id: revision, submitted_at: '2026-01-02' };
   assert.equal(classifyApproval(123, maintainer.id, revision, merge, [review], []), 'independent');
   assert.equal(classifyApproval(maintainer.id, maintainer.id, revision, merge, [], [self]), 'maintainer-self');
@@ -175,4 +175,50 @@ test('frozen legacy contracts, requirements and optional execution have valid an
   assert.throws(() => validatePackage(fixture({
     'requirements.json': JSON.stringify({ ...requirements, network: 'required' }),
   })), /network scope/);
+});
+
+test('maintainers can publish only personal or first-party namespaces with self-approval', () => {
+  const personal = 'manifest/49353940/personal-scroll.json';
+  const firstParty = 'manifest/249921293/first-party.json';
+  const unrelated = 'manifest/123/unrelated.json';
+  assert(canSelfPublish(49353940, []));
+  assert(canSelfPublish(49353940, [personal, firstParty]));
+  assert(!canSelfPublish(49353940, [unrelated]));
+  assert(!canSelfPublish(49353940, [personal, unrelated]));
+  assert(!canSelfPublish(49353940, [personal + '/extra']));
+  assert(!canSelfPublish(123, [unrelated]));
+});
+
+test('PR 13 requires the exact unedited post-merge recovery attestation', () => {
+  const recovery = pr13Recovery;
+  const maintainer = { id: recovery.maintainer, login: 'LexxXell', type: 'User' };
+  const packageEntry = { schemaVersion: 2 as const, id: recovery.registryId,
+    owner: { githubId: maintainer.id, login: maintainer.login },
+    source: { repository: 'https://github.com/LexxXell/linecore-led-games-scroll',
+      repositoryId: recovery.repositoryId, revision: recovery.source, packageRoot: '.' } };
+  const contribution: MergedContribution = { number: 13, base: recovery.base, merge: recovery.merge,
+    paths: [recovery.path], entries: [packageEntry] };
+  const comment: Comment = { id: recovery.comment, user: maintainer, body: pr13Attestation,
+    created_at: recovery.approvedAt, updated_at: recovery.approvedAt };
+  const approve = (candidate: MergedContribution, comments: Comment[], head: string = recovery.head,
+    merger: number = maintainer.id) =>
+    classifyApproval(maintainer.id, merger, head, recovery.mergedAt, [], comments, candidate);
+
+  assert.equal(approve(contribution, [comment]), 'maintainer-self');
+  assert.throws(() => approve(contribution, []), /approval/);
+  assert.throws(() => approve(contribution, [comment], 'b'.repeat(40)), /approval/);
+  assert.throws(() => approve(contribution, [comment], recovery.head, 123), /approval/);
+  for (const other of [
+    { ...contribution, number: 14 },
+    { ...contribution, base: 'c'.repeat(40) },
+    { ...contribution, merge: 'd'.repeat(40) },
+    { ...contribution, paths: [recovery.path, 'manifest/49353940/another.json'] },
+    { ...contribution, entries: [{ ...packageEntry, source: { ...packageEntry.source, revision } }] },
+  ]) assert.throws(() => approve(other, [comment]), /approval/);
+  for (const invalid of [
+    { ...comment, id: comment.id + 1 },
+    { ...comment, body: 'EngiScrolls maintainer self-approval: ' + recovery.head },
+    { ...comment, user: { ...maintainer, id: 123 } },
+    { ...comment, updated_at: '2026-12-14T19:21:00Z' },
+  ]) assert.throws(() => approve(contribution, [invalid]), /approval/);
 });

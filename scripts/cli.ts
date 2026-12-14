@@ -1,6 +1,6 @@
 import { readFile, mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { api, check, repo, shaPattern, type Account } from './github';
-import { contribution, firstPartyOwner, git, manifestPath, readEntry } from './policy';
+import { canSelfPublish, contribution, git, manifestPath, readEntry } from './policy';
 import { makeCatalog, resolveScroll } from './build-catalog';
 import { verifyCommit } from './verify-signatures';
 
@@ -52,16 +52,17 @@ async function approval(merged: string, base: string, head: string, paths: strin
     api<Comment[]>(`${repo}/issues/${pull.number}/comments?per_page=100`),
   ]);
   check(detail.merged_by && detail.merged_at && reviews.length < 100 && comments.length < 100, 'Incomplete merge evidence');
-  const kind = classifyApproval(pull.user.id, detail.merged_by.id, head, detail.merged_at, reviews, comments);
   await verifyTrustedRun(pull.number, head, detail.merged_at);
   git('merge-base', '--is-ancestor', base, head);
   check(git('rev-parse', `${head}^{tree}`).trim() === git('rev-parse', `${merged}^{tree}`).trim(), 'Merged tree differs from validated head');
   const validated = await validatePull(base, head, pull.user.id, false);
-  if (kind === 'maintainer-self' && paths.length) {
-    check(paths.every(path => path.startsWith(`manifest/${firstPartyOwner}/`)), 'Self-publication is limited to first-party registry entries');
-  }
   for (const path of paths) {
     check(validated.paths.includes(path), 'Merge introduced a manifest change outside the reviewed diff');
+  }
+  const kind = classifyApproval(pull.user.id, detail.merged_by.id, head, detail.merged_at, reviews, comments,
+    { number: pull.number, base, merge: merged, paths, entries: validated.entries });
+  if (kind === 'maintainer-self') {
+    check(canSelfPublish(pull.user.id, paths), 'Self-publication is limited to the maintainer’s personal namespace and first-party registry entries');
   }
   return { kind, link: `https://github.com/Patternity/engiscrolls/pull/${pull.number}` };
 }
