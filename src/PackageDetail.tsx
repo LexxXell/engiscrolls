@@ -44,6 +44,14 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
 
   const publicLink = new URL(scrollPath(scroll.entry.id), document.baseURI).href;
 
+  async function copyPrompt() {
+    const absolute = new URL(archive, document.baseURI).href;
+    const inventory = new URL('inventory.json', absolute).href;
+    const prompt = `Use ${pkg.manifest.title} for my task. Retrieve or inspect the approved package at ${absolute} (Git revision ${source.revision}). Verify its ZIP SHA-256 ${pkg.sha256} and the extracted files against ${inventory}. Inspect requirements.json, establish the scope I authorize, and follow SKILL.md. Ask for my task or missing authorization before proceeding.`;
+    try { await navigator.clipboard.writeText(prompt); setStatus('Copied'); }
+    catch { setStatus('Clipboard unavailable. Use the package and checksum links.'); }
+  }
+
   async function copyLink() {
     try { await navigator.clipboard.writeText(publicLink); setStatus('Copied'); }
     catch { setStatus('Clipboard unavailable. Copy the address from the Scroll link.'); }
@@ -56,8 +64,9 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
       {status && <span role="status">{status}</span>}
     </div>
     <details className="panel">
-      <summary>Manual download and source</summary>
+      <summary>Advanced options</summary>
       <div className="actions">
+        <button className="button" onClick={copyPrompt}>Copy Agent Prompt</button>
         <a className="button" href={publicLink}>Open Scroll link</a>
         <a className="button" href={archive} download={pkg.manifest.id + '.zip'}>Download Scroll</a>
         <button className="button" onClick={() => setDocument('skill')}>View Skill</button>
