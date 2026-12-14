@@ -97,7 +97,7 @@ test('real package distribution, versioned schemas, human documentation and appr
     expect(response.ok()).toBeTruthy();
     expect((await response.json()).$id).toBe(`${schemaBase}${family}/${version}/schema.json`);
   }
-  await page.goto('./#/scroll/249921293/engineering-scroll-authoring');
+  await page.goto('./scroll/249921293/engineering-scroll-authoring/');
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Engineering Scroll Authoring' }).first()).toBeVisible();
   await expect(page.getByRole('table')).toBeVisible();
@@ -105,6 +105,7 @@ test('real package distribution, versioned schemas, human documentation and appr
   const picture = page.getByRole('img', { name: 'From engineering evidence to a validated package' });
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(page.getByRole('link', { name: 'Maintainer self-approval' })).toBeVisible();
+  await page.getByText('Manual download and source', { exact: true }).click();
   await expect(page.getByRole('link', { name: 'View Source', exact: true })).toHaveAttribute('href', /github\.com\/Patternity\/engineering-scroll-authoring\/commit\/[a-f0-9]{40}$/i);
   await page.getByRole('button', { name: 'View Skill', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Download SKILL.md' })).toBeVisible();
@@ -127,12 +128,9 @@ test('real package distribution, versioned schemas, human documentation and appr
     expect(contents[file.path].length).toBe(file.size);
     expect(createHash('sha256').update(contents[file.path]).digest('hex')).toBe(file.sha256);
   }
-  await page.getByRole('button', { name: 'Copy Agent Prompt' }).click();
+  await page.getByRole('button', { name: 'Copy Scroll Link' }).click();
   await expect(page.getByRole('status')).toHaveText('Copied');
-  const prompt = await page.evaluate(() => navigator.clipboard.readText());
-  expect(prompt).toContain(hash);
-  expect(prompt).toContain('SKILL.md');
-  expect(prompt.length).toBeLessThan(1100);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
   expect(errors).toEqual([]);
 });
 
@@ -166,4 +164,24 @@ test('version 2 Markdown highlights code and suppresses active or remote media',
   await expect(page.locator('.package-document script, .package-document iframe, .package-document img, .package-document video')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Unsafe', exact: true })).toHaveCount(0);
   expect(external).toEqual([]);
+});
+
+test('shareable Scroll reveals approved assets with JavaScript disabled', async ({ browser, baseURL }) => {
+  test.skip(!realPublished, 'Requires the approved first-party package on the target deployment');
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  try {
+    const page = await context.newPage();
+    await page.goto('./scroll/249921293/engineering-scroll-authoring/');
+    await expect(page.getByRole('heading', { name: 'Engineering Scroll Authoring' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Approved package ZIP' })).toHaveAttribute('href', /^packages\/.+\/package\.zip$/);
+    const revision = page.getByRole('link', { name: /^[0-9a-f]{40}$/ });
+    const sha = await revision.textContent();
+    await expect(revision).toHaveAttribute('href', new RegExp('/commit/' + sha + '$'));
+    await expect(page.getByText('SKILL.md', { exact: true })).toBeVisible();
+    const checksum = await context.request.get(new URL((await page.getByRole('link', { name: 'Archive checksum' }).getAttribute('href'))!, baseURL).href);
+    expect(checksum.ok()).toBeTruthy();
+    await expect(page.getByText((await checksum.text()).split(' ')[0], { exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
 });

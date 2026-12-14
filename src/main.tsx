@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
-import { defaults, download, filterScrolls, safeLink, type Filters } from './catalog';
+import { defaults, download, filterScrolls, safeLink, scrollPath, type Filters } from './catalog';
 import type { SourceInput } from './submit';
 import { initialCategories, registry, type Catalog, type Entry, type Scroll } from './model';
 import spec from '../specification/README.md?raw';
@@ -15,7 +15,10 @@ const base = import.meta.env.BASE_URL;
 const PackageDetail = lazy(() => import('./PackageDetail'));
 const contribution = registry + '/blob/main/CONTRIBUTING.md';
 const routes = [['/', 'Home'], ['/catalog', 'Catalog'], ['/specification', 'Specification'], ['/about', 'About']];
-const currentRoute = () => window.location.hash.slice(1) || '/';
+const currentRoute = () => {
+  const path = window.location.pathname.slice(new URL(document.baseURI).pathname.length);
+  return window.location.hash.slice(1) || (path.startsWith('scroll/') ? '/' + path.replace(/\/$/, '') : '/');
+};
 
 function Heading({ label, children }: { label: string; children: ReactNode }) {
   return <header className="page-heading"><p className="eyebrow">{label}</p><h1>{children}</h1></header>;
@@ -85,7 +88,7 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
     {state.status === 'ready' && !visible.length && <section className="notice"><h2>{items.length ? 'No matching scrolls' : 'The registry is open'}</h2><p>{items.length ? 'Change or reset your filters to see more entries.' : 'The first scroll will appear here after its signed revision passes registry validation and maintainer review.'}</p>{!items.length && <a href="#/submit">Submit a Scroll →</a>}</section>}
     <div className="results">{visible.map(scroll => <article key={scroll.entry.id} className="result">
       <p className="eyebrow">{scroll.metadata.type} · v{scroll.metadata.version}</p>
-      <h2><a href={'#/scroll/' + scroll.entry.id}>{scroll.metadata.title}</a></h2>
+      <h2><a href={scroll.package ? base + scrollPath(scroll.entry.id) : '#/scroll/' + scroll.entry.id}>{scroll.metadata.title}</a></h2>
       <p>{scroll.metadata.summary}</p><p className="muted">{scroll.metadata.authors.join(', ')} · @{scroll.entry.owner.login}</p>
       <div className="tags">{[...scroll.metadata.categories, ...(scroll.metadata.tags ?? []), ...(scroll.metadata.platforms ?? []), ...(scroll.metadata.difficulty ? [scroll.metadata.difficulty] : [])].map((tag, index) => <span key={index}>{tag}</span>)}</div>
       <p className="muted">GPG Signature Verified · Registry Validation Passed{scroll.approval && (scroll.approvalType === 'maintainer-self' ? ' · Maintainer self-approval' : ' · Maintainer Approved')}</p>
@@ -173,7 +176,7 @@ function Submit() {
   const json = entry ? JSON.stringify(entry, null, 2) + '\n' : '';
   return <>
     <Heading label="Contribute">Submit a Scroll</Heading>
-    <p className="lead">Use <a href="#/scroll/249921293/engineering-scroll-authoring">Engineering Scroll Authoring</a> with your preferred compatible agent. Prepare an entry for the signed result here.</p>
+    <p className="lead">Use <a href={base + scrollPath('249921293/engineering-scroll-authoring')}>Engineering Scroll Authoring</a> with your preferred compatible agent. Prepare an entry for the signed result here.</p>
     <div className="submit-layout"><form className="panel form" onSubmit={submit}>
       {inputFields.filter(([key]) => !input.packageRoot.trim() || !['metadataPath', 'contentPath'].includes(key)).map(([key, label, placeholder]) => <label key={key}>{label}<input required={key !== 'packageRoot'} disabled={busy} placeholder={placeholder} value={input[key]} onChange={event => { setInput({ ...input, [key]: event.target.value }); setEntry(undefined); setStatus(''); }}/></label>)}
       <button className="button primary" disabled={busy}>Generate manifest</button>
@@ -199,7 +202,7 @@ function Specification() {
       <p>Portable source-only packages, Agent Skills and immutable distribution.</p>
       <div className="actions"><a href={base + 'specification/2.0.0/README.md'}>Read version 2.0.0</a>
       <a href={base + 'schemas/manifest/2.0.0/schema.json'}>Manifest schema</a>
-      <a href="#/scroll/249921293/engineering-scroll-authoring">Open Engineering Scroll Authoring</a></div>
+      <a href={base + scrollPath('249921293/engineering-scroll-authoring')}>Open Engineering Scroll Authoring</a></div>
       <details><summary>Read the specification</summary><Document>{packageSpec.replace(/^# .*\n+/, '')}</Document></details>
     </div>
     <div className="panel">

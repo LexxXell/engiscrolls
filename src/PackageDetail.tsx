@@ -10,7 +10,7 @@ import typescript from 'highlight.js/lib/languages/typescript';
 import json from 'highlight.js/lib/languages/json';
 import python from 'highlight.js/lib/languages/python';
 import yaml from 'highlight.js/lib/languages/yaml';
-import { download, safeLink } from './catalog';
+import { download, safeLink, scrollPath } from './catalog';
 import { localReference } from './package-model';
 import type { Scroll } from './model';
 
@@ -26,7 +26,7 @@ type OpenDocument = 'readme' | 'method' | 'skill' | 'manifest' | 'requirements' 
 export default function PackageDetail({ scroll }: { scroll: Scroll }) {
   const pkg = scroll.package!;
   const source = scroll.entry.source;
-  const [document, setDocument] = useState<OpenDocument>('readme');
+  const [activeDocument, setDocument] = useState<OpenDocument>('readme');
   const [status, setStatus] = useState('');
   const capabilities = markdownCapabilities[pkg.manifest.schemaVersion];
   if (!capabilities || scroll.entry.schemaVersion !== 2) return <p role="alert">This package version is unsupported.</p>;
@@ -38,33 +38,39 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
   const cover = pkg.manifest.cover && pkg.images[pkg.manifest.cover];
   const documents: Record<OpenDocument, string> = { readme: 'README', method: 'Methodology', skill: 'Agent Skill',
     manifest: 'Manifest', requirements: 'Requirements', inventory: 'Files and checksums' };
-  const path = document === 'skill' ? 'SKILL.md' : document === 'method' ? 'SCROLL.md' : 'README.md';
-  const display = document === 'skill' ? pkg.skill : document === 'method' ? scroll.markdown : pkg.readme;
-  const rendered = ['readme', 'method', 'skill'].includes(document);
+  const path = activeDocument === 'skill' ? 'SKILL.md' : activeDocument === 'method' ? 'SCROLL.md' : 'README.md';
+  const display = activeDocument === 'skill' ? pkg.skill : activeDocument === 'method' ? scroll.markdown : pkg.readme;
+  const rendered = ['readme', 'method', 'skill'].includes(activeDocument);
 
-  async function copyPrompt() {
-    const absolute = new URL(archive, window.location.href).href;
-    const inventory = new URL('inventory.json', absolute).href;
-    const prompt = `Use ${pkg.manifest.title} for my task. Retrieve or inspect the approved package at ${absolute} (Git revision ${source.revision}). Verify its ZIP SHA-256 ${pkg.sha256} and the extracted files against ${inventory}. Inspect requirements.json, establish the scope I authorize, and follow SKILL.md. Ask for my task or missing authorization before proceeding.`;
-    try { await navigator.clipboard.writeText(prompt); setStatus('Copied'); }
-    catch { setStatus('Clipboard unavailable. Use the package and checksum links.'); }
+  const publicLink = new URL(scrollPath(scroll.entry.id), document.baseURI).href;
+
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(publicLink); setStatus('Copied'); }
+    catch { setStatus('Clipboard unavailable. Copy the address from the Scroll link.'); }
   }
 
   return <>
+    <p>Share this Scroll link with your agent and describe your task.</p>
     <div className="actions">
-      <button className="button primary" onClick={copyPrompt}>Copy Agent Prompt</button>
-      <a className="button" href={archive} download={pkg.manifest.id + '.zip'}>Download Scroll</a>
-      <button className="button" onClick={() => setDocument('skill')}>View Skill</button>
-      <a className="button" href={revision}>View Source</a>
+      <button className="button primary" onClick={copyLink}>Copy Scroll Link</button>
       {status && <span role="status">{status}</span>}
     </div>
+    <details className="panel">
+      <summary>Manual download and source</summary>
+      <div className="actions">
+        <a className="button" href={publicLink}>Open Scroll link</a>
+        <a className="button" href={archive} download={pkg.manifest.id + '.zip'}>Download Scroll</a>
+        <button className="button" onClick={() => setDocument('skill')}>View Skill</button>
+        <a className="button" href={revision}>View Source</a>
+      </div>
+    </details>
     <div className="package-nav" aria-label="Package documents">
       {(Object.keys(documents) as OpenDocument[]).map(key =>
-        <button key={key} className="button" aria-pressed={document === key} onClick={() => setDocument(key)}>{documents[key]}</button>)}
+        <button key={key} className="button" aria-pressed={activeDocument === key} onClick={() => setDocument(key)}>{documents[key]}</button>)}
     </div>
-    <article className="panel package-document" aria-label={documents[document]}>
-      {document === 'readme' && cover && !pkg.readme.includes(pkg.manifest.cover!) && <img className="package-image" src={base + cover} alt="" />}
-      {document === 'skill' && <button className="button" onClick={() => download('SKILL.md', pkg.skill)}>Download SKILL.md</button>}
+    <article className="panel package-document" aria-label={documents[activeDocument]}>
+      {activeDocument === 'readme' && cover && !pkg.readme.includes(pkg.manifest.cover!) && <img className="package-image" src={base + cover} alt="" />}
+      {activeDocument === 'skill' && <button className="button" onClick={() => download('SKILL.md', pkg.skill)}>Download SKILL.md</button>}
       {rendered && <div className="document"><Markdown skipHtml remarkPlugins={capabilities.tables ? [remarkGfm] : []}
         urlTransform={url => url}
         components={{
@@ -86,13 +92,13 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
             const tree = highlight.highlight(language, String(children));
             return <code className={className}>{toJsxRuntime(tree, { Fragment, jsx, jsxs })}</code>;
           },
-        }}>{document === 'skill' ? display.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '') : display}</Markdown></div>}
-      {document === 'manifest' && <><h2>Manifest</h2><pre>{JSON.stringify(pkg.manifest, null, 2)}</pre></>}
-      {document === 'requirements' && <><h2>Requirements</h2><pre>{JSON.stringify(pkg.requirements, null, 2)}</pre></>}
-      {document === 'inventory' && <>
+        }}>{activeDocument === 'skill' ? display.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '') : display}</Markdown></div>}
+      {activeDocument === 'manifest' && <><h2>Manifest</h2><pre>{JSON.stringify(pkg.manifest, null, 2)}</pre></>}
+      {activeDocument === 'requirements' && <><h2>Requirements</h2><pre>{JSON.stringify(pkg.requirements, null, 2)}</pre></>}
+      {activeDocument === 'inventory' && <>
         <h2>Approved inventory</h2><p>Archive SHA-256 <code>{pkg.sha256}</code></p>
-        <div className="actions"><a href={new URL('SHA256SUMS', new URL(archive, window.location.href)).href}>Archive checksum</a>
-          <a href={new URL('inventory.json', new URL(archive, window.location.href)).href}>Inventory JSON</a></div>
+        <div className="actions"><a href={new URL('SHA256SUMS', new URL(archive, document.baseURI)).href}>Archive checksum</a>
+          <a href={new URL('inventory.json', new URL(archive, document.baseURI)).href}>Inventory JSON</a></div>
         <ul className="inventory">{pkg.inventory.map(file => <li key={file.path}>
           <a href={root + file.path}>{file.path}</a> · {file.size} bytes<br/><code>{file.sha256}</code>
         </li>)}</ul>
