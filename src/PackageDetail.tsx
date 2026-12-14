@@ -1,0 +1,114 @@
+import { useState } from 'react';
+import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { createLowlight } from 'lowlight';
+import { toJsxRuntime } from 'hast-util-to-jsx-runtime';
+import bash from 'highlight.js/lib/languages/bash';
+import javascript from 'highlight.js/lib/languages/javascript';
+import typescript from 'highlight.js/lib/languages/typescript';
+import json from 'highlight.js/lib/languages/json';
+import python from 'highlight.js/lib/languages/python';
+import yaml from 'highlight.js/lib/languages/yaml';
+import { download, safeLink } from './catalog';
+import { localReference } from './package-model';
+import type { Scroll } from './model';
+
+export const markdownCapabilities = {
+  '1.0.0': { tables: false, syntaxHighlighting: false, localImages: false },
+  '2.0.0': { tables: true, syntaxHighlighting: true, localImages: true },
+} as const;
+
+const highlight = createLowlight({ bash, sh: bash, json, javascript, js: javascript, typescript, ts: typescript,
+  python, py: python, yaml });
+type OpenDocument = 'readme' | 'method' | 'skill' | 'manifest' | 'requirements' | 'inventory';
+
+export default function PackageDetail({ scroll }: { scroll: Scroll }) {
+  const pkg = scroll.package!;
+  const source = scroll.entry.source;
+  const [document, setDocument] = useState<OpenDocument>('readme');
+  const [status, setStatus] = useState('');
+  const capabilities = markdownCapabilities[pkg.manifest.schemaVersion];
+  if (!capabilities || scroll.entry.schemaVersion !== 2) return <p role="alert">This package version is unsupported.</p>;
+  const base = import.meta.env.BASE_URL;
+  const archive = base + pkg.archive;
+  const root = source.repository + '/blob/' + source.revision + '/' +
+    (scroll.entry.source.packageRoot === '.' ? '' : scroll.entry.source.packageRoot + '/');
+  const revision = source.repository + '/commit/' + source.revision;
+  const cover = pkg.manifest.cover && pkg.images[pkg.manifest.cover];
+  const documents: Record<OpenDocument, string> = { readme: 'README', method: 'Methodology', skill: 'Agent Skill',
+    manifest: 'Manifest', requirements: 'Requirements', inventory: 'Files and checksums' };
+  const path = document === 'skill' ? 'SKILL.md' : document === 'method' ? 'SCROLL.md' : 'README.md';
+  const display = document === 'skill' ? pkg.skill : document === 'method' ? scroll.markdown : pkg.readme;
+  const rendered = ['readme', 'method', 'skill'].includes(document);
+
+  async function copyPrompt() {
+    const absolute = new URL(archive, window.location.href).href;
+    const inventory = new URL('inventory.json', absolute).href;
+    const prompt = `Use ${pkg.manifest.title} for my task. Retrieve or inspect the approved package at ${absolute} (Git revision ${source.revision}). Verify its ZIP SHA-256 ${pkg.sha256} and the extracted files against ${inventory}. Inspect requirements.json, establish the scope I authorize, and follow SKILL.md. Ask for my task or missing authorization before proceeding.`;
+    try { await navigator.clipboard.writeText(prompt); setStatus('Copied'); }
+    catch { setStatus('Clipboard unavailable. Use the package and checksum links.'); }
+  }
+
+  return <>
+    <div className="actions">
+      <button className="button primary" onClick={copyPrompt}>Copy Agent Prompt</button>
+      <a className="button" href={archive} download={pkg.manifest.id + '.zip'}>Download Scroll</a>
+      <button className="button" onClick={() => setDocument('skill')}>View Skill</button>
+      <a className="button" href={revision}>View Source</a>
+      {status && <span role="status">{status}</span>}
+    </div>
+    <div className="package-nav" aria-label="Package documents">
+      {(Object.keys(documents) as OpenDocument[]).map(key =>
+        <button key={key} className="button" aria-pressed={document === key} onClick={() => setDocument(key)}>{documents[key]}</button>)}
+    </div>
+    <article className="panel package-document" aria-label={documents[document]}>
+      {document === 'readme' && cover && !pkg.readme.includes(pkg.manifest.cover!) && <img className="package-image" src={base + cover} alt="" />}
+      {document === 'skill' && <button className="button" onClick={() => download('SKILL.md', pkg.skill)}>Download SKILL.md</button>}
+      {rendered && <div className="document"><Markdown skipHtml remarkPlugins={capabilities.tables ? [remarkGfm] : []}
+        urlTransform={url => url}
+        components={{
+          h1: ({ children }) => <h2>{children}</h2>,
+          a: ({ href, children }) => {
+            const file = href && localReference(href, path);
+            const allowed = href?.startsWith('#') ? undefined : file && pkg.inventory.some(item => item.path === file) ?
+              root + file + (href?.includes('#') ? '#' + href.split('#')[1] : '') : href && safeLink(href);
+            return allowed ? <a href={allowed} rel="noreferrer">{children}</a> : <span>{children}</span>;
+          },
+          img: ({ src, alt }) => {
+            const file = src && localReference(src, path);
+            const image = file && Object.hasOwn(pkg.images, file) && pkg.images[file];
+            return capabilities.localImages && image ? <img className="package-image" src={base + image} alt={alt ?? ''}/> : <span>{alt}</span>;
+          },
+          code: ({ className, children }) => {
+            const language = /^language-([a-z0-9-]+)$/i.exec(className ?? '')?.[1];
+            if (!capabilities.syntaxHighlighting || !language || !highlight.registered(language)) return <code>{children}</code>;
+            const tree = highlight.highlight(language, String(children));
+            return <code className={className}>{toJsxRuntime(tree, { Fragment, jsx, jsxs })}</code>;
+          },
+        }}>{document === 'skill' ? display.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '') : display}</Markdown></div>}
+      {document === 'manifest' && <><h2>Manifest</h2><pre>{JSON.stringify(pkg.manifest, null, 2)}</pre></>}
+      {document === 'requirements' && <><h2>Requirements</h2><pre>{JSON.stringify(pkg.requirements, null, 2)}</pre></>}
+      {document === 'inventory' && <>
+        <h2>Approved inventory</h2><p>Archive SHA-256 <code>{pkg.sha256}</code></p>
+        <div className="actions"><a href={new URL('SHA256SUMS', new URL(archive, window.location.href)).href}>Archive checksum</a>
+          <a href={new URL('inventory.json', new URL(archive, window.location.href)).href}>Inventory JSON</a></div>
+        <ul className="inventory">{pkg.inventory.map(file => <li key={file.path}>
+          <a href={root + file.path}>{file.path}</a> · {file.size} bytes<br/><code>{file.sha256}</code>
+        </li>)}</ul>
+      </>}
+    </article>
+    <section className="panel"><h2>Publication evidence</h2><dl>
+      <dt>Approved commit</dt><dd><code>{source.revision}</code></dd>
+      <dt>Specification</dt><dd>{pkg.manifest.schemaVersion} · Package validation passed</dd>
+      <dt>Provenance</dt><dd>OpenPGP key <code>{scroll.signer}</code></dd>
+      <dt>Moderation</dt><dd>{scroll.approval ?
+        <a href={scroll.approval}>{scroll.approvalType === 'maintainer-self' ? 'Maintainer self-approval' : 'Independent maintainer approval'}</a> : 'Local validation only'}</dd>
+      <dt>Static security screening</dt><dd>Performed during validation. Inspect instructions before use.</dd>
+      <dt>AI-assisted review</dt><dd>Not performed</dd>
+      <dt>License</dt><dd><a href={root + 'LICENSE'}>{pkg.manifest.license}</a></dd>
+      {pkg.manifest.evidence?.map(item => <div key={item.path} className="definition"><dt>Author evidence</dt>
+        <dd><a href={root + item.path}>{item.level}</a></dd></div>)}
+    </dl></section>
+  </>;
+}

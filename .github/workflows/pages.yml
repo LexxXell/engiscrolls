@@ -16,6 +16,9 @@ jobs:
       contents: read
       pull-requests: read
       pages: read
+      statuses: read
+      actions: read
+      issues: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

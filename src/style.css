@@ -105,3 +105,16 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .88r
   dl { display: block }
   dd { margin-bottom: .7rem }
 }
+
+.package-nav { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1.4rem }
+.package-nav button[aria-pressed=true] { border-color: var(--accent); color: var(--accent) }
+.package-image { display: block; max-width: 100%; height: auto; margin-block: 1rem; border: 1px solid var(--line) }
+.package-document table { border-collapse: collapse; width: 100% }
+.package-document th, .package-document td { border: 1px solid var(--line); padding: .5rem; text-align: left }
+.package-document blockquote { margin-inline: 0; border-left: 2px solid var(--accent); padding-inline: 1rem }
+.inventory { padding-left: 1.2rem }
+.inventory li { margin-block: .7rem }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in { color: #e4c374 }
+.hljs-string, .hljs-attr { color: #a8cfaa }
+.hljs-comment { color: #acb1a3 }
+.hljs-number, .hljs-literal { color: #e5aa8b }

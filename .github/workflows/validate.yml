@@ -9,6 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   review:
+    name: Review PR ${{ github.event.number }}
     if: github.repository == 'Patternity/engiscrolls'
     runs-on: ubuntu-latest
     timeout-minutes: 10

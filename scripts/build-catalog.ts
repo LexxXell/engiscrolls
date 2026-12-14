@@ -3,9 +3,11 @@ import type { Catalog, Entry, Scroll } from '../src/model';
 import { api, check, readSource, type Repository } from './github';
 import { delegations } from './policy';
 import { verifyCommit } from './verify-signatures';
+import { publishPackage } from './distribute';
+import { readPackage, validatePackage, sha256 } from './validate-package';
 import { markdownLimit, metadataLimit, parseScroll, screenScroll } from './validate-scroll';
 
-export async function resolveScroll(entry: Entry, expectedSigner?: number): Promise<Scroll> {
+export async function resolveScroll(entry: Entry, expectedSigner?: number, distribute = false): Promise<Scroll> {
   const repositoryPath = '/repositories/' + entry.source.repositoryId;
   const repository = await api<Repository>(repositoryPath);
   check(!repository.private && repository.id === entry.source.repositoryId &&
@@ -26,6 +28,19 @@ export async function resolveScroll(entry: Entry, expectedSigner?: number): Prom
     }
   }
   check(verified, 'Organization sources require a maintainer-reviewed signing delegation');
+  if (entry.schemaVersion === 2) {
+    const pkg = validatePackage(await readPackage(repositoryPath, verified.commit.tree.sha, entry.source.packageRoot), entry.id.split('/')[1]);
+    const m = pkg.manifest;
+    const markdown = pkg.files.get('SCROLL.md')!;
+    const flags = new Set([...pkg.files.values()].flatMap(screenScroll));
+    console.log(`Screening ${entry.id}: ${flags.size ? [...flags].join(', ') : 'no configured signals matched'}`);
+    return { entry, metadata: { specVersion: m.schemaVersion, id: m.id, title: m.title, summary: m.description,
+      authors: m.authors, version: m.version, categories: m.categories, tags: m.tags, license: m.license,
+      type: m.type, difficulty: m.difficulty, maturity: m.maturity, agentEnvironments: m.compatibility,
+      platforms: pkg.requirements.operatingSystems },
+    markdown, sha256: sha256(markdown), signer: verified.signer,
+    package: distribute ? await publishPackage(pkg, entry.id, entry.source.revision) : undefined };
+  }
   const [raw, markdown] = await Promise.all([
     readSource(repositoryPath, verified.commit.tree.sha, entry.source.metadataPath, metadataLimit),
     readSource(repositoryPath, verified.commit.tree.sha, entry.source.contentPath, markdownLimit),

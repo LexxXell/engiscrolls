@@ -14,7 +14,8 @@
     "catalog": "tsx scripts/cli.ts catalog",
     "validate": "tsx scripts/cli.ts validate",
     "test:browser": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "package:validate": "tsx scripts/package-cli.ts"
   },
   "repository": {
     "type": "git",
@@ -31,10 +32,18 @@
   "private": true,
   "dependencies": {
     "ajv": "8.20.0",
+    "fflate": "0.8.4",
+    "hast-util-to-jsx-runtime": "2.3.7",
+    "lowlight": "3.3.0",
     "openpgp": "6.3.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-markdown": "10.1.0"
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
+    "saxes": "6.0.0",
+    "unified": "11.0.5",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@openpgp/web-stream-tools": "0.3.1",

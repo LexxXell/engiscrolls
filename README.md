@@ -11,3 +11,9 @@ Choose a scroll, review its scope and limitations, and copy or download its Mark
 With Node.js 20.19 or newer, run `npm ci --ignore-scripts`, `npm run catalog`, and `npm run dev`. Run `npm test` and `npm run build` before proposing platform changes. Network-backed validation uses `GITHUB_TOKEN` when available.
 
 The platform, specification and templates are MIT-licensed. Authors retain ownership and choose licenses that permit the registry to display and distribute approved content. See [governance](GOVERNANCE.md) and [security](SECURITY.md).
+
+## Complete packages
+
+[Engineering Scroll 2.0.0](specification/v2/README.md) defines a portable source-only package with a standard Agent Skill and a human-readable README. EngiScrolls validates and distributes approved revisions. Agents do the engineering and authoring with [Engineering Scroll Authoring](https://github.com/Patternity/engineering-scroll-authoring). The [1.0.0 specification](specification/README.md) remains available.
+
+Validate a local package with `npm run package:validate -- /path/to/scroll` from a reviewed EngiScrolls checkout after installing its locked dependencies. To consume a published scroll, verify the ZIP and inventory, review the requirements and give the package's SKILL.md to your agent in your own authorized workspace.

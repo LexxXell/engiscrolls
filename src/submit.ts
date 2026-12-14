@@ -1,9 +1,13 @@
 import Ajv from 'ajv';
 import schema from '../schemas/registry-entry.schema.json';
-import type { Entry } from './model';
+import Ajv2020 from 'ajv/dist/2020';
+import packageSchema from '../schemas/registry/2/schema.json';
+import { packagePath } from './package-model';
+import type { Entry, LegacyEntry, PackageEntry } from './model';
 
-const validate = new Ajv().compile<Entry>(schema);
-export interface SourceInput { repository: string; revision: string; metadataPath: string; contentPath: string; slug: string }
+const validate = new Ajv().compile<LegacyEntry>(schema);
+const packageEntry = new Ajv2020().compile<PackageEntry>(packageSchema);
+export interface SourceInput { repository: string; revision: string; metadataPath: string; contentPath: string; packageRoot: string; slug: string }
 interface GitHubRepo { id: number; full_name: string; private: boolean; owner: { id: number; login: string } }
 
 export async function makeEntry(input: SourceInput): Promise<Entry> {
@@ -17,7 +21,16 @@ export async function makeEntry(input: SourceInput): Promise<Entry> {
   if (!response.ok) throw new Error(`GitHub repository lookup failed (HTTP ${response.status}).`);
   const result: GitHubRepo = await response.json();
   if (result.private) throw new Error('The author repository must be public.');
-  const entry: Entry = {
+  const root = input.packageRoot.trim();
+  if (root) {
+    if (root !== '.' && !packagePath(root)) throw new Error('Enter a safe repository-relative package root.');
+    const entry: PackageEntry = { schemaVersion: 2, id: `${result.owner.id}/${input.slug.trim()}`,
+      owner: { githubId: result.owner.id, login: result.owner.login },
+      source: { repository: 'https://github.com/' + result.full_name, repositoryId: result.id, revision: input.revision.trim(), packageRoot: root } };
+    if (!packageEntry(entry)) throw new Error('Check the identifier slug and revision.');
+    return entry;
+  }
+  const entry: LegacyEntry = {
     schemaVersion: 1,
     id: `${result.owner.id}/${input.slug.trim()}`,
     owner: { githubId: result.owner.id, login: result.owner.login },
