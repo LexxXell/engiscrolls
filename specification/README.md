@@ -1,6 +1,6 @@
-# Engineering Scroll 1.0.0
+# EngiScroll 1.0.0
 
-An Engineering Scroll is a self-contained, agent-facing Markdown document and adjacent versioned JSON metadata. Both can be used without a website or proprietary runtime. The specification and templates are available under the platform MIT license.
+An EngiScroll is a self-contained, agent-facing Markdown document and adjacent versioned JSON metadata. Both can be used without a website or proprietary runtime. The specification and templates are available under the platform MIT license.
 
 ```text
 author-repository/

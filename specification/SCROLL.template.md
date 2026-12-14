@@ -1,4 +1,4 @@
-# Engineering Scroll template
+# EngiScroll template
 
 ## Objective
 Describe the result and the engineering problem it solves.

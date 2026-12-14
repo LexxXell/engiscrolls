@@ -121,3 +121,4 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .88r
 
 .scroll-actions { align-items: flex-start }
 .scroll-primary { display: grid; gap: .3rem }
+.community-links { padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: .55rem 1rem }

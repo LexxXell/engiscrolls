@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
+import { promptBootstrap, onboardingId } from '../src/resolution';
 import { schemaBase, type PackageManifest } from '../src/package-model';
 import { markdown, revision, scroll } from './fixtures';
 
@@ -13,18 +14,19 @@ test('public navigation, catalog controls, empty detail refresh and templates', 
   page.on('response', response => {
     if (response.status() >= 400 && response.url().startsWith(new URL(page.url()).origin)) errors.push(response.url());
   });
+  if (!realPublished) await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
   await page.goto('./');
   await expect(page.getByRole('heading', { name: /Engineering knowledge/ })).toBeVisible();
-  await page.getByRole('link', { name: 'Explore Scrolls' }).click();
-  if (realPublished) await expect(page.getByRole('link', { name: 'Engineering Scroll Authoring', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Explore EngiScrolls' }).click();
+  if (realPublished) await expect(page.getByRole('link', { name: 'EngiScroll Onboarding', exact: true })).toBeVisible();
   else await expect(page.getByRole('heading', { name: 'The registry is open' })).toBeVisible();
   await page.getByRole('searchbox').fill('network');
-  await page.getByLabel('Scroll type').selectOption('Research');
+  await page.getByLabel('EngiScroll type').selectOption('Research');
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect(page.getByRole('searchbox')).toHaveValue('');
   await page.goto('./#/scroll/123/unpublished');
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Scroll not found' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'EngiScroll not found' })).toBeVisible();
   await page.getByRole('link', { name: 'Specification', exact: true }).click();
   const file = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download Markdown template' }).click();
@@ -46,7 +48,7 @@ test('approved detail via isolated fixture, search, filters, sorting, exact copy
   await page.getByRole('combobox', { name: /^Platform/ }).selectOption('Linux');
   await expect(page.getByRole('link', { name: 'Another fixture' })).toHaveCount(0);
   await page.getByRole('searchbox').fill('xyz');
-  await expect(page.getByRole('heading', { name: 'No matching scrolls' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No matching EngiScrolls' })).toBeVisible();
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await page.getByRole('link', { name: 'Demo Fixture' }).click();
   await page.reload();
@@ -54,11 +56,11 @@ test('approved detail via isolated fixture, search, filters, sorting, exact copy
   await expect(page.getByRole('link', { name: 'View Approved Revision' })).toHaveAttribute('href', 'https://github.com/example/demo/commit/' + revision);
   await expect(page.getByRole('link', { name: 'Unsafe' })).toHaveCount(0);
   await expect(page.locator('.document script, .document img')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Copy Scroll' }).click();
+  await page.getByRole('button', { name: 'Copy EngiScroll' }).click();
   await expect(page.getByRole('status')).toHaveText('Copied');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(content);
   const file = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download Scroll' }).click();
+  await page.getByRole('button', { name: 'Download EngiScroll' }).click();
   const artifact = await file;
   expect(await readFile((await artifact.path())!, 'utf8')).toBe(content);
 });
@@ -81,8 +83,9 @@ test('mobile layout, manifest generation and catalog retry', async ({ page }) =>
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('could not be loaded');
   await page.unroute('**/catalog.json');
+  if (!realPublished) await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
   await page.getByRole('button', { name: 'Try again' }).click();
-  if (realPublished) await expect(page.getByRole('link', { name: 'Engineering Scroll Authoring', exact: true })).toBeVisible();
+  if (realPublished) await expect(page.getByRole('link', { name: 'EngiScroll Onboarding', exact: true })).toBeVisible();
   else await expect(page.getByRole('heading', { name: 'The registry is open' })).toBeVisible();
 });
 
@@ -99,13 +102,13 @@ test('real package distribution, versioned schemas, human documentation and appr
   }
   await page.goto('./scroll/249921293/engineering-scroll-authoring/');
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Engineering Scroll Authoring' }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'EngiScroll Onboarding' }).first()).toBeVisible();
   await expect(page.getByRole('table')).toBeVisible();
   await expect(page.getByRole('img', { name: 'From engineering evidence to a validated package' })).toBeVisible();
   const picture = page.getByRole('img', { name: 'From engineering evidence to a validated package' });
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(page.getByRole('link', { name: 'Maintainer self-approval' })).toBeVisible();
-  const actions = page.getByRole('group', { name: 'Scroll actions' });
+  const actions = page.getByRole('group', { name: 'EngiScroll actions' });
   await expect(actions.locator('button, a')).toHaveText(['Copy for Agent', 'Copy Link', 'Download Package', 'View Source']);
   await expect(actions.locator('.primary')).toHaveText('Copy for Agent');
   await expect(actions.getByRole('button', { name: 'Copy for Agent' }))
@@ -142,7 +145,7 @@ test('real package distribution, versioned schemas, human documentation and appr
   const inventoryUrl = new URL('inventory.json', archive).href;
   await page.getByRole('button', { name: 'Copy for Agent' }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(
-    `Use Engineering Scroll Authoring for my task. Retrieve or inspect the approved package at ${archive} (Git revision ${approvedRevision}). Verify its ZIP SHA-256 ${hash} and the extracted files against ${inventoryUrl}. Inspect requirements.json, establish the scope I authorize, and follow SKILL.md. Ask for my task or missing authorization before proceeding.`,
+    `${promptBootstrap(onboardingId)}\n\nUse EngiScroll Onboarding for my task. Retrieve or inspect the approved package at ${archive} (Git revision ${approvedRevision}). Verify its ZIP SHA-256 ${hash} and the extracted files against ${inventoryUrl}. Inspect requirements.json, establish the scope I authorize, and follow SKILL.md. Ask for my task or missing authorization before proceeding. Target EngiScroll ID: ${onboardingId}. Approved metadata with inventory SHA-256: ${new URL('resolution.json', archive).href}. Apply the official EngiScroll Feedback and project attribution instructions at https://patternity.github.io/engiscrolls/agent-instructions.json within my permissions.`,
   );
   expect(errors).toEqual([]);
 });
@@ -185,7 +188,7 @@ test('shareable Scroll reveals approved assets with JavaScript disabled', async 
   try {
     const page = await context.newPage();
     await page.goto('./scroll/249921293/engineering-scroll-authoring/');
-    await expect(page.getByRole('heading', { name: 'Engineering Scroll Authoring' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'EngiScroll Onboarding' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Approved package ZIP' })).toHaveAttribute('href', /^packages\/.+\/package\.zip$/);
     const revision = page.getByRole('link', { name: /^[0-9a-f]{40}$/ });
     const sha = await revision.textContent();
@@ -197,4 +200,76 @@ test('shareable Scroll reveals approved assets with JavaScript disabled', async 
   } finally {
     await context.close();
   }
+});
+
+test('community discovery, stale data and stable numeric author profiles', async ({ page }) => {
+  const author = { id: 123, login: 'public-author', kind: 'User', name: 'Public Author', bio: 'A project maintainer.',
+    followers: 7, publicRepos: 3 };
+  const linked = { id: 702, ownerId: 456, name: 'builder/example', description: 'Community-built utility',
+    language: 'TypeScript', stars: 4, forks: 2, updated: '2025-01-03T00:00:00Z', license: 'MIT',
+    topics: ['engiscrolls', 'engiscroll-123-demo'], issues: true, discussions: false };
+  const source = { ...linked, id: scroll.entry.source.repositoryId, ownerId: 123,
+    name: 'public-author/demo', stars: 100, discussions: true };
+  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [scroll] } }));
+  await page.route('**/community.json', route => route.fulfill({ json: {
+    version: 1, generatedAt: '2025-01-03T00:00:00Z', projects: { status: 'partial', projects: [linked] },
+    byScroll: { '123/demo': { status: 'available', projects: [linked] } },
+    authors: { 123: author }, repos: { [scroll.entry.source.repositoryId]: source },
+  } }));
+  await page.goto('./#/community');
+  await expect(page.getByRole('heading', { name: 'Community Projects' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'builder/example' })).toBeVisible();
+  await expect(page.getByText('GitHub results are incomplete.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Stale snapshot from', { exact: false })).toBeVisible();
+  await page.getByRole('searchbox').fill('unrelated');
+  await expect(page.getByText('No matching projects.')).toBeVisible();
+  await page.getByRole('searchbox').clear();
+  await page.getByRole('link', { name: scroll.metadata.title, exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Projects built with this EngiScroll' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Discussions', exact: true })).toHaveAttribute('href', 'https://github.com/public-author/demo/discussions');
+  await expect(page.getByText('Source repository metrics · 100 stars · 2 forks')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Report a Problem' })).toHaveAttribute('href', /github\.com\/public-author\/demo\/issues\/new\?body=/);
+  await page.getByRole('link', { name: 'Author profile · @public-author' }).click();
+  await expect(page).toHaveURL(/#\/authors\/123$/);
+  await expect(page.getByRole('heading', { name: 'Public Author' })).toBeVisible();
+  await expect(page.getByRole('link', { name: scroll.metadata.title, exact: true })).toBeVisible();
+});
+
+test('public community surfaces link to GitHub without inventing results', async ({ page }) => {
+  await page.goto('./#/community');
+  await expect(page.getByRole('heading', { name: 'Community Projects' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Discover projects on GitHub' })).toHaveAttribute('href', /github\.com\/search\?.*topic%3Aengiscrolls/);
+  test.skip(!realPublished, 'Requires the approved first-party package on the target deployment');
+  await page.goto('./scroll/249921293/engineering-scroll-authoring/');
+  await expect(page.getByRole('link', { name: 'Discover projects for this EngiScroll on GitHub' })).toHaveAttribute('href', /topic%3Aengiscroll-249921293-engineering-scroll-authoring/);
+  await expect(page.getByRole('link', { name: 'Star on GitHub' })).toHaveAttribute('href', 'https://github.com/Patternity/engineering-scroll-authoring');
+  await expect(page.getByRole('link', { name: 'Report a Problem' })).toHaveAttribute('href', /github\.com\/Patternity\/engineering-scroll-authoring\/issues\/new\?body=/);
+  await page.getByRole('link', { name: /Author profile/ }).click();
+  await expect(page).toHaveURL(/#\/authors\/249921293$/);
+  await expect(page.getByRole('link', { name: 'EngiScroll Onboarding', exact: true })).toBeVisible();
+});
+
+test('approved Onboarding metadata and a pinned target prompt are publicly discoverable', async ({ page, context, request }) => {
+  test.skip(!realPublished, 'Requires the released Onboarding package');
+  const current = await request.get('./onboarding.json');
+  expect(current.ok()).toBe(true);
+  const metadata = await current.json();
+  expect(metadata.id).toBe(onboardingId);
+  expect(metadata.release).toBe('2.0.0');
+  expect(metadata.skill).toBe('SKILL.md');
+  expect(metadata.inventorySha256).toMatch(/^[a-f0-9]{64}$/);
+  const inventory = await request.get(metadata.inventory);
+  expect(inventory.ok()).toBe(true);
+  expect(createHash('sha256').update(await inventory.body()).digest('hex')).toBe(metadata.inventorySha256);
+  const history = await request.get('./onboarding-history.json');
+  expect(history.ok()).toBe(true);
+  expect((await history.json()).releases.some((item: { release: string }) => item.release === '1.0.2')).toBe(true);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('./scroll/49353940/linecore-led-games-scroll/');
+  await page.getByRole('button', { name: 'Copy for Agent' }).click();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  expect(prompt).toContain('https://patternity.github.io/engiscrolls/onboarding.json');
+  expect(prompt).toContain('633ba56c9729ba1b066ee823509d57f062f14acf');
+  expect(prompt).toContain('Target EngiScroll ID: 49353940/linecore-led-games-scroll');
+  expect(prompt).toContain('Approved metadata with inventory SHA-256');
 });

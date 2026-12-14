@@ -1,4 +1,4 @@
-# Contribute an Engineering Scroll
+# Contribute an EngiScroll
 
 1. In a public author repository, prepare your own `SCROLL.md` and `scroll.json` using the [specification](specification/README.md). Include the license text and confirm its terms permit the registry to display and redistribute the approved Markdown. Provide evidence for claims and record what remains untested.
 2. Register your existing public OpenPGP key on GitHub and ensure its signing identity meets GitHub's verification rules. Stage the source files and use `git -c gpg.format=openpgp commit -S`. Push and run `git rev-parse HEAD`. Check GitHub marks that exact commit verified.
@@ -13,6 +13,6 @@ Prepare a standalone scroll in an existing public author repository once publica
 
 ## Complete packages
 
-Start with [Engineering Scroll Authoring](https://github.com/Patternity/engineering-scroll-authoring) and the [2.0.0 specification](specification/v2/README.md). In the submission assistant, set Package root to the repository-relative directory, or `.` for the entire tree. This selects registry schema version 2. The scroll's own version and manifest schema version are separate. Check the complete signed tree and its dissemination rights before opening the registry PR.
+Start with [EngiScroll Onboarding](https://github.com/Patternity/engineering-scroll-authoring) and the [2.0.0 specification](specification/v2/README.md). In the submission assistant, set Package root to the repository-relative directory, or `.` for the entire tree. This selects registry schema version 2. The scroll's own version and manifest schema version are separate. Check the complete signed tree and its dissemination rights before opening the registry PR.
 
-The first-party delegation in the protected policy covers the numeric Patternity identity and the independent Engineering Scroll Authoring repository only. Each additional organization-owned source needs a separate reviewed or explicitly self-approved policy change.
+The first-party delegation in the protected policy covers the numeric Patternity identity and the independent EngiScroll Onboarding repository only. Each additional organization-owned source needs a separate reviewed or explicitly self-approved policy change.
