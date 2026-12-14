@@ -4,6 +4,10 @@ import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unzipSync } from 'fflate';
+import Ajv2020 from 'ajv/dist/2020';
+import legacyManifest from '../schemas/manifest/1.0.0/schema.json';
+import legacyRegistry from '../schemas/registry/1/schema.json';
+import executionSchema from '../schemas/execution/1.0.0/schema.json';
 import { createHash } from 'node:crypto';
 import { archivePackage } from '../scripts/distribute';
 import { classifyApproval } from '../scripts/approval';
@@ -11,7 +15,7 @@ import { parseEntry } from '../scripts/policy';
 import { limits, readLocalPackage, readPackage, sha256, validatePackage, verifySvg } from '../scripts/validate-package';
 import { localReference, schemaBase } from '../src/package-model';
 import { blobId } from '../scripts/github';
-import { entry, revision } from './fixtures';
+import { entry, metadata, revision } from './fixtures';
 
 const manifest = { $schema: schemaBase + 'manifest/2.0.0/schema.json', schemaVersion: '2.0.0',
   id: 'demo', title: 'Demonstration', version: '1.0.0', description: 'Validate test configuration',
@@ -145,4 +149,30 @@ test('role-specific approval is exact-head, prior to merge and attributable', ()
   assert.throws(() => classifyApproval(maintainer.id, maintainer.id, revision, merge, [], [{ ...self, updated_at: merge }]));
   assert.throws(() => classifyApproval(123, maintainer.id, revision, merge,
     [review, { ...review, state: 'CHANGES_REQUESTED', submitted_at: merge }], []));
+});
+
+test('frozen legacy contracts, requirements and optional execution have valid and invalid examples', () => {
+  const ajv = new Ajv2020();
+  const validLegacy = ajv.compile(legacyManifest);
+  const registryV1 = ajv.compile(legacyRegistry);
+  const execution = ajv.compile(executionSchema);
+  assert(validLegacy(metadata));
+  assert(!validLegacy({ ...metadata, specVersion: '2.0.0' }));
+  assert(registryV1(entry));
+  assert(!registryV1({ ...entry, schemaVersion: 2 }));
+  const record = { $schema: schemaBase + 'execution/1.0.0/schema.json', schemaVersion: '1.0.0',
+    scrollId: 'demo', scrollVersion: '1.0.0', revision, packageSha256: 'a'.repeat(64),
+    status: 'in-progress', remaining: ['Verify the output'], updatedAt: '2026-01-02T03:04:05Z' };
+  assert(execution(record));
+  assert(!execution({ ...record, revision: 'main' }));
+  assert(!execution({ ...record, evidence: ['../outside'], secret: 'example' }));
+  assert.throws(() => validatePackage(fixture({
+    'requirements.json': JSON.stringify({ ...requirements, schemaVersion: '2.0.0' }),
+  })), /requirements/i);
+  assert.throws(() => validatePackage(fixture({
+    'requirements.json': JSON.stringify({ ...requirements, tools: [{ name: 'Git', necessity: 'conditional' }] }),
+  })), /explicit condition/);
+  assert.throws(() => validatePackage(fixture({
+    'requirements.json': JSON.stringify({ ...requirements, network: 'required' }),
+  })), /network scope/);
 });
