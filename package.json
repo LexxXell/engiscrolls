@@ -37,6 +37,7 @@
     "react-markdown": "10.1.0"
   },
   "devDependencies": {
+    "@openpgp/web-stream-tools": "0.3.1",
     "@playwright/test": "1.66.0",
     "@types/node": "22.20.8",
     "@types/react": "19.3.3",
