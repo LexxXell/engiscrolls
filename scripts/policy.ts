@@ -1,15 +1,22 @@
 import { execFileSync } from 'node:child_process';
 import Ajv from 'ajv';
 import schema from '../schemas/registry-entry.schema.json';
-import type { Entry } from '../src/model';
+import Ajv2020 from 'ajv/dist/2020';
+import packageSchema from '../schemas/registry/2/schema.json';
+import { packagePath } from '../src/package-model';
+import type { Entry, LegacyEntry, PackageEntry } from '../src/model';
 import { check, shaPattern } from './github';
 
-export const entrySchema = new Ajv().compile<Entry>(schema);
+export const entrySchema = new Ajv().compile<LegacyEntry>(schema);
+export const packageEntrySchema = new Ajv2020().compile<PackageEntry>(packageSchema);
 export const manifestPath = /^manifest\/([1-9][0-9]*)\/([a-z0-9]+(?:-[a-z0-9]+)*)\.json$/;
 export const maintainers = new Set([49353940]);
 
 export interface Delegation { ownerId: number; repositoryId: number; contributorId: number }
-export const delegations: readonly Delegation[] = [];
+export const delegations: readonly Delegation[] = [
+  { ownerId: 249921293, repositoryId: 1496461643, contributorId: 49353940 },
+];
+export const firstPartyOwner = 249921293;
 
 export function auth(ownerId: number, repositoryId: number, actor: number, grants = delegations) {
   return ownerId === actor || grants.some(grant =>
@@ -21,9 +28,13 @@ export function parseEntry(path: string, raw: string): Entry {
   const match = manifestPath.exec(path);
   check(match, 'Invalid registry entry path');
   const data: unknown = JSON.parse(raw);
-  check(entrySchema(data), `Invalid registry entry schema in ${path}`);
+  check(entrySchema(data) || packageEntrySchema(data), `Invalid registry entry schema in ${path}`);
   check(data.id === `${match[1]}/${match[2]}` && String(data.owner.githubId) === match[1], 'Registry namespace mismatch');
-  check(data.source.metadataPath.endsWith('.json') && data.source.contentPath.endsWith('.md'), 'Expected JSON and Markdown source paths');
+  if (data.schemaVersion === 1) {
+    check(data.source.metadataPath.endsWith('.json') && data.source.contentPath.endsWith('.md'), 'Expected JSON and Markdown source paths');
+  } else {
+    check(data.source.packageRoot === '.' || packagePath(data.source.packageRoot), 'Invalid package root');
+  }
   check(!data.source.repository.endsWith('/.') && !data.source.repository.endsWith('/..'), 'Invalid repository name');
   return data;
 }

@@ -1,12 +1,19 @@
-export interface Entry {
+import type { Distribution } from './package-model';
+
+interface RegistrySource { repository: string; repositoryId: number; revision: string }
+interface RegistryIdentity { id: string; owner: { githubId: number; login: string } }
+export interface LegacyEntry extends RegistryIdentity {
   schemaVersion: 1;
-  id: string;
-  owner: { githubId: number; login: string };
-  source: { repository: string; repositoryId: number; revision: string; metadataPath: string; contentPath: string };
+  source: RegistrySource & { metadataPath: string; contentPath: string };
 }
+export interface PackageEntry extends RegistryIdentity {
+  schemaVersion: 2;
+  source: RegistrySource & { packageRoot: string };
+}
+export type Entry = LegacyEntry | PackageEntry;
 
 export interface Metadata {
-  specVersion: '1.0.0';
+  specVersion: '1.0.0' | '2.0.0';
   id: string;
   title: string;
   summary: string;
@@ -38,6 +45,8 @@ export interface Scroll {
   sha256: string;
   signer: string;
   approval?: string;
+  approvalType?: 'independent' | 'maintainer-self';
+  package?: Distribution;
 }
 
 export interface Catalog {

@@ -9,4 +9,10 @@
 
 ## First Patternity scroll
 
-Prepare a standalone scroll in an existing public author repository once publication is authorized. Confirm the repository administrator consents, then open a maintainer-reviewed platform PR to add the Patternity owner ID, repository ID and authorized signing account ID to the delegation list. After it merges, sign and push the source revision, generate the manifest, and open a separate registry PR. Use another authorized maintainer to review the exact head. Describe actual evidence and leave untested results marked as such.
+Prepare a standalone scroll in an existing public author repository once publication is authorized. Confirm the repository administrator consents, then open a maintainer-reviewed platform PR to add the Patternity owner ID, repository ID and authorized signing account ID to the delegation list. After it merges, sign and push the source revision, generate the manifest, and open a separate registry PR. Apply the role-specific moderation path in GOVERNANCE.md. Describe actual evidence and leave untested results marked as such.
+
+## Complete packages
+
+Start with [Engineering Scroll Authoring](https://github.com/Patternity/engineering-scroll-authoring) and the [2.0.0 specification](specification/v2/README.md). In the submission assistant, set Package root to the repository-relative directory, or `.` for the entire tree. This selects registry schema version 2. The scroll's own version and manifest schema version are separate. Check the complete signed tree and its dissemination rights before opening the registry PR.
+
+The first-party delegation in the protected policy covers the numeric Patternity identity and the independent Engineering Scroll Authoring repository only. Each additional organization-owned source needs a separate reviewed or explicitly self-approved policy change.

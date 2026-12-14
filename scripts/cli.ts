@@ -1,9 +1,12 @@
-import { readFile, mkdir, writeFile, rename } from 'node:fs/promises';
+import { readFile, mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { api, check, repo, shaPattern, type Account } from './github';
-import { contribution, git, maintainers, manifestPath, readEntry } from './policy';
+import { contribution, firstPartyOwner, git, manifestPath, readEntry } from './policy';
 import { makeCatalog, resolveScroll } from './build-catalog';
 import { verifyCommit } from './verify-signatures';
 
+import { classifyApproval, verifyTrustedRun, type Approval, type Comment, type Review } from './approval';
+
+const initialDirectCommits = new Set(['40e3025c68936fcd3387f46c7fa1e441c64cf402', '438aa137ab3ed22ef09d77588202a6bd0177821a']);
 const bootstrap = '24ece30a0db05dd4fea28de8c9d44c369924520e';
 interface Pull {
   number: number;
@@ -12,8 +15,8 @@ interface Pull {
   head: { sha: string };
   merge_commit_sha: string | null;
   merged_at: string | null;
+  merged_by?: Account;
 }
-interface Review { user: Account; state: string; commit_id: string; submitted_at: string }
 
 async function validatePull(base: string, head: string, actor: number, sources = true) {
   const result = contribution(base, head, actor);
@@ -43,29 +46,31 @@ async function approval(merged: string, base: string, head: string, paths: strin
   const pull = pulls.find(item => item.merge_commit_sha === merged && item.head.sha === head &&
     item.base.ref === 'main' && item.base.repo.full_name.toLowerCase() === 'patternity/engiscrolls' && item.merged_at);
   check(pull, 'Merge must correspond to a reviewed registry pull request');
-  const reviews = await api<Review[]>(`${repo}/pulls/${pull.number}/reviews?per_page=100`);
-  check(reviews.length < 100, 'Review list exceeds supported limit');
-  const decisions = new Map<number, Review>();
-  for (const review of reviews) {
-    if (review.submitted_at <= pull.merged_at! && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)) {
-      decisions.set(review.user.id, review);
-    }
-  }
-  check([...decisions.values()].some(review => review.state === 'APPROVED' && review.commit_id === head &&
-    review.user.id !== pull.user.id && maintainers.has(review.user.id)), 'Missing current maintainer approval for the exact merged head');
+  const [detail, reviews, comments] = await Promise.all([
+    api<Pull>(`${repo}/pulls/${pull.number}`),
+    api<Review[]>(`${repo}/pulls/${pull.number}/reviews?per_page=100`),
+    api<Comment[]>(`${repo}/issues/${pull.number}/comments?per_page=100`),
+  ]);
+  check(detail.merged_by && detail.merged_at && reviews.length < 100 && comments.length < 100, 'Incomplete merge evidence');
+  const kind = classifyApproval(pull.user.id, detail.merged_by.id, head, detail.merged_at, reviews, comments);
+  await verifyTrustedRun(pull.number, head, detail.merged_at);
+  git('merge-base', '--is-ancestor', base, head);
+  check(git('rev-parse', `${head}^{tree}`).trim() === git('rev-parse', `${merged}^{tree}`).trim(), 'Merged tree differs from validated head');
   const validated = await validatePull(base, head, pull.user.id, false);
+  if (kind === 'maintainer-self' && paths.length) {
+    check(paths.every(path => path.startsWith(`manifest/${firstPartyOwner}/`)), 'Self-publication is limited to first-party registry entries');
+  }
   for (const path of paths) {
     check(validated.paths.includes(path), 'Merge introduced a manifest change outside the reviewed diff');
-    check(!git('diff', '--name-only', head, merged, '--', path).trim(), 'Merged manifest differs from reviewed content');
   }
-  return `https://github.com/Patternity/engiscrolls/pull/${pull.number}`;
+  return { kind, link: `https://github.com/Patternity/engiscrolls/pull/${pull.number}` };
 }
 
 async function verifyMain(head: string) {
   check(shaPattern.test(head), 'Invalid publication SHA');
   git('merge-base', '--is-ancestor', bootstrap, head);
   const history = git('rev-list', '--first-parent', '--parents', '--reverse', `${bootstrap}..${head}`).trim();
-  const evidence = new Map<string, string>();
+  const evidence = new Map<string, { kind: Approval; link: string }>();
   await verifyCommit(repo, bootstrap, 49353940);
   if (!history) return evidence;
   for (const row of history.split('\n')) {
@@ -73,7 +78,7 @@ async function verifyMain(head: string) {
     check(!other.length, 'Octopus merges are forbidden');
     const paths = git('diff', '--name-only', '--no-renames', '-z', base, merged, '--', 'manifest/').split('\0').filter(Boolean);
     if (!second) {
-      check(paths.length === 0, 'Registry changes require a reviewed merge');
+      check(paths.length === 0 && initialDirectCommits.has(merged), 'Direct changes after the initial bootstrap are forbidden');
       await verifyCommit(repo, merged, 49353940);
       continue;
     }
@@ -92,11 +97,12 @@ async function catalog() {
     check(manifestPath.test(path), 'Unexpected file in manifest tree');
     return readEntry(head, path);
   });
-  const evidence = process.env.ENGISCROLLS_PUBLISH === 'true' ? await verifyMain(head) : new Map<string, string>();
+  const evidence = process.env.ENGISCROLLS_PUBLISH === 'true' ? await verifyMain(head) : new Map<string, { kind: Approval; link: string }>();
+  await rm('public/packages', { recursive: true, force: true });
   const result = await makeCatalog(entries, async entry => {
     const approvalLink = evidence.get(`manifest/${entry.id}.json`);
     check(process.env.ENGISCROLLS_PUBLISH !== 'true' || approvalLink, 'Missing publication evidence for registry entry');
-    return { ...await resolveScroll(entry), approval: approvalLink };
+    return { ...await resolveScroll(entry, undefined, true), approval: approvalLink?.link, approvalType: approvalLink?.kind };
   });
   await mkdir('public', { recursive: true });
   await writeFile('public/catalog.json.tmp', JSON.stringify(result) + '\n');

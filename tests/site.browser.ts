@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import { unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import { markdown, revision, scroll } from './fixtures';
+
+const realPublished = Boolean(process.env.ENGISCROLLS_EXPECT_AUTHORING);
 
 test('public navigation, catalog controls, empty detail refresh and templates', async ({ page }) => {
   const errors: string[] = [];
@@ -11,7 +15,8 @@ test('public navigation, catalog controls, empty detail refresh and templates', 
   await page.goto('./');
   await expect(page.getByRole('heading', { name: /Engineering knowledge/ })).toBeVisible();
   await page.getByRole('link', { name: 'Explore Scrolls' }).click();
-  await expect(page.getByRole('heading', { name: 'The registry is open' })).toBeVisible();
+  if (realPublished) await expect(page.getByRole('link', { name: 'Engineering Scroll Authoring', exact: true })).toBeVisible();
+  else await expect(page.getByRole('heading', { name: 'The registry is open' })).toBeVisible();
   await page.getByRole('searchbox').fill('network');
   await page.getByLabel('Scroll type').selectOption('Research');
   await page.getByRole('button', { name: 'Reset filters' }).click();
@@ -76,5 +81,56 @@ test('mobile layout, manifest generation and catalog retry', async ({ page }) =>
   await expect(page.getByRole('alert')).toContainText('could not be loaded');
   await page.unroute('**/catalog.json');
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { name: 'The registry is open' })).toBeVisible();
+  if (realPublished) await expect(page.getByRole('link', { name: 'Engineering Scroll Authoring', exact: true })).toBeVisible();
+  else await expect(page.getByRole('heading', { name: 'The registry is open' })).toBeVisible();
+});
+
+test('real package distribution, versioned schemas, human documentation and approved skill', async ({ page, context, request }) => {
+  test.skip(!realPublished, 'Requires the approved first-party package on the target deployment');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  for (const [family, version] of [['manifest', '1.0.0'], ['manifest', '2.0.0'], ['registry', '2'], ['execution', '1.0.0'], ['requirements', '1.0.0']]) {
+    const response = await request.get(`./schemas/${family}/${version}/schema.json`);
+    expect(response.ok()).toBeTruthy();
+    expect((await response.json()).$id).toBe(response.url());
+  }
+  await page.goto('./#/scroll/249921293/engineering-scroll-authoring');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Engineering Scroll Authoring' }).first()).toBeVisible();
+  await expect(page.getByRole('table')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'From engineering evidence to a validated package' })).toBeVisible();
+  const picture = page.getByRole('img', { name: 'From engineering evidence to a validated package' });
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await expect(page.getByRole('link', { name: 'Maintainer self-approval' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View Source', exact: true })).toHaveAttribute('href', /github\.com\/Patternity\/engineering-scroll-authoring\/commit\/[a-f0-9]{40}$/i);
+  await page.getByRole('button', { name: 'View Skill', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Download SKILL.md' })).toBeVisible();
+  await page.getByRole('button', { name: 'Methodology', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Acceptance criteria' })).toBeVisible();
+  await page.getByRole('button', { name: 'Files and checksums' }).click();
+  const inventory = await request.get((await page.getByRole('link', { name: 'Inventory JSON' }).getAttribute('href'))!);
+  expect(inventory.ok()).toBeTruthy();
+  const approved: { path: string; size: number; sha256: string }[] = await inventory.json();
+  const sum = await request.get((await page.getByRole('link', { name: 'Archive checksum' }).getAttribute('href'))!);
+  const event = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download Scroll', exact: true }).click();
+  const zip = await readFile((await (await event).path())!);
+  const hash = createHash('sha256').update(zip).digest('hex');
+  expect(await sum.text()).toBe(hash + '  package.zip\n');
+  const contents = unzipSync(zip);
+  expect(Object.keys(contents).sort()).toEqual(approved.map(file => file.path).sort());
+  expect(contents['SKILL.md']).toBeDefined();
+  for (const file of approved) {
+    expect(contents[file.path].length).toBe(file.size);
+    expect(createHash('sha256').update(contents[file.path]).digest('hex')).toBe(file.sha256);
+  }
+  await page.getByRole('button', { name: 'Copy Agent Prompt' }).click();
+  await expect(page.getByRole('status')).toHaveText('Copied');
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  expect(prompt).toContain(hash);
+  expect(prompt).toContain('SKILL.md');
+  expect(prompt.length).toBeLessThan(1100);
+  expect(errors).toEqual([]);
 });

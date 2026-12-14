@@ -8,7 +8,7 @@ The trusted workflow runs from the base branch on `pull_request_target`. It read
 
 For each commit, GitHub must report cryptographic verification with reason `valid`. The validator then requires OpenPGP armor and verifies the exact GitHub verification payload using the current public GPG keys associated with the authorized numeric account ID. The signed tree must match GitHub's commit tree. The check fails if keys are removed or revoked. Registry contributors sign every introduced commit with their own registered key. Personal source repositories accept the authorized owner and scoped delegates. Organization sources require a reviewed repository-specific delegation. Validate locally with `ENGISCROLLS_PUBLISH=true npm run catalog` and an authenticated GitHub token when a trusted publication reconstruction is needed.
 
-Use GitHub's **Create a merge commit** option. GitHub's web-flow OpenPGP keys have separately pinned fingerprints and the publish job requires the merge commit to match a merged PR with an approval on the exact head. The merge preserves the author's signed commits. Squash and rebase are disabled. The platform bootstrap has a pinned starting commit and a pinned maintainer signing identity for initial direct infrastructure commits. Direct manifest changes fail publication.
+Use GitHub's **Create a merge commit** option. GitHub's web-flow OpenPGP keys have separately pinned fingerprints and the publish job requires the merge commit to match a merged PR with applicable moderation evidence on the exact head. The merge preserves the author's signed commits. Squash and rebase are disabled. The platform bootstrap has a pinned starting commit and a pinned maintainer signing identity for initial direct infrastructure commits. Direct manifest changes fail publication.
 
 ## Deployment
 
@@ -27,3 +27,9 @@ The optional AI adapter accepts scroll text and structured metadata as data and 
 A commercial marketplace could be evaluated independently of this registry. Payments, subscriptions, accounts, private distribution and automated scroll execution are outside the current design.
 
 GitHub blocks this workflow's event by default on public repositories. In the EngiScrolls repository, **Settings → Actions → Policies** must permit `pull_request_target` specifically for `.github/workflows/validate.yml`. Keep the workflow path scoped and verify a run on a test PR after policy changes.
+
+## Package releases and single-maintainer moderation
+
+See [Governance](../GOVERNANCE.md) for the exact-head moderation comment and the separation between the review-only ruleset and non-bypassable branch protection. The public catalog classifies each approval. Use the existing commit-signature and Pages protections in both paths.
+
+The ZIP and SHA-256 are produced from the validated byte inventory, using a fixed archive timestamp and stable file order. The archive, checksum and inventory are placed under a Git-revision-and-digest URL. Build output is derived and is not committed. The static release carries the currently approved revision of each package. Save its ZIP and the inventory if an operator needs retention after a subsequent revision supersedes it.

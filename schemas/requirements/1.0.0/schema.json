@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://patternity.github.io/engiscrolls/schemas/requirements/1.0.0/schema.json",
+  "title": "EngiScrolls requirements 1.0.0",
+  "description": "Environment needs for an Engineering Scroll package.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schemaVersion",
+    "operatingSystems",
+    "architectures",
+    "agentCapabilities",
+    "tools",
+    "network"
+  ],
+  "properties": {
+    "$schema": {
+      "const": "https://patternity.github.io/engiscrolls/schemas/requirements/1.0.0/schema.json",
+      "description": "Official requirements schema URL"
+    },
+    "schemaVersion": {
+      "const": "1.0.0",
+      "description": "Requirements contract version"
+    },
+    "operatingSystems": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "minItems": 1,
+      "description": "Supported operating systems or any"
+    },
+    "architectures": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "minItems": 1,
+      "description": "Supported CPU architectures or any"
+    },
+    "agentCapabilities": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "description": "Capabilities needed under user authorization"
+    },
+    "tools": {
+      "type": "array",
+      "maxItems": 40,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "necessity"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Tool or dependency name"
+          },
+          "necessity": {
+            "enum": [
+              "required",
+              "optional",
+              "conditional"
+            ],
+            "description": "When needed"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Supported version constraint"
+          },
+          "condition": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Condition that activates a conditional requirement"
+          }
+        }
+      },
+      "description": "Required, optional or conditional tools"
+    },
+    "network": {
+      "enum": [
+        "none",
+        "optional",
+        "required"
+      ],
+      "description": "Network requirement and destination scope"
+    },
+    "networkNotes": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "Purpose and permitted destinations"
+    },
+    "hardware": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "description": "Hardware needs"
+    },
+    "elevatedPermissions": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "description": "Operations that may need elevation"
+    },
+    "resources": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "description": "Resource limits such as disk space or memory"
+    },
+    "inputs": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "description": "User-provided parameters"
+    }
+  }
+}

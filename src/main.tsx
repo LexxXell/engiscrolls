@@ -1,16 +1,18 @@
 import { createRoot } from 'react-dom/client';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import { defaults, download, filterScrolls, safeLink, type Filters } from './catalog';
 import type { SourceInput } from './submit';
 import { initialCategories, registry, type Catalog, type Entry, type Scroll } from './model';
 import spec from '../specification/README.md?raw';
+import packageSpec from '../specification/v2/README.md?raw';
 import scrollTemplate from '../specification/SCROLL.template.md?raw';
 import metadataTemplate from '../specification/scroll.template.json?raw';
 import metadataSchema from '../schemas/scroll-metadata.schema.json?raw';
 import './style.css';
 
 const base = import.meta.env.BASE_URL;
+const PackageDetail = lazy(() => import('./PackageDetail'));
 const contribution = registry + '/blob/main/CONTRIBUTING.md';
 const routes = [['/', 'Home'], ['/catalog', 'Catalog'], ['/specification', 'Specification'], ['/about', 'About']];
 const currentRoute = () => window.location.hash.slice(1) || '/';
@@ -86,7 +88,7 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
       <h2><a href={'#/scroll/' + scroll.entry.id}>{scroll.metadata.title}</a></h2>
       <p>{scroll.metadata.summary}</p><p className="muted">{scroll.metadata.authors.join(', ')} · @{scroll.entry.owner.login}</p>
       <div className="tags">{[...scroll.metadata.categories, ...(scroll.metadata.tags ?? []), ...(scroll.metadata.platforms ?? []), ...(scroll.metadata.difficulty ? [scroll.metadata.difficulty] : [])].map((tag, index) => <span key={index}>{tag}</span>)}</div>
-      <p className="muted">GPG Signature Verified · Registry Validation Passed{scroll.approval && ' · Maintainer Approved'}</p>
+      <p className="muted">GPG Signature Verified · Registry Validation Passed{scroll.approval && (scroll.approvalType === 'maintainer-self' ? ' · Maintainer self-approval' : ' · Maintainer Approved')}</p>
     </article>)}</div>
   </>;
 }
@@ -103,6 +105,14 @@ function Detail({ state, id }: { state: CatalogState; id: string }) {
   const scroll = state.data.scrolls.find(item => item.entry.id === id);
   if (!scroll) return <div className="notice"><h1>Scroll not found</h1><p>This identifier has no published revision in the catalog.</p><a href="#/catalog">Back to catalog</a></div>;
   const { entry, metadata: m } = scroll;
+  if (entry.schemaVersion === 2) return <>
+    <a href="#/catalog">← Back to catalog</a>
+    <Heading label={m.type + ' · v' + m.version}>{m.title}</Heading>
+    <p className="lead">{m.summary}</p><p>{m.authors.join(', ')}</p>
+    <Suspense fallback={<p role="status">Loading package…</p>}>
+      {scroll.package ? <PackageDetail key={scroll.entry.id} scroll={scroll}/> : <p role="alert">Package unavailable.</p>}
+    </Suspense>
+  </>;
   const source = entry.source;
   const revision = source.repository + '/commit/' + source.revision;
   const root = source.repository + '/blob/' + source.revision + '/';
@@ -142,13 +152,14 @@ function Detail({ state, id }: { state: CatalogState; id: string }) {
 const inputFields: [keyof SourceInput, string, string][] = [
   ['repository', 'GitHub repository', 'https://github.com/owner/repository'],
   ['revision', 'Source commit SHA', '40 lowercase hexadecimal characters'],
+  ['packageRoot', 'Package root', '. for the repository root'],
   ['metadataPath', 'Metadata path', 'scroll.json'],
   ['contentPath', 'Scroll content path', 'SCROLL.md'],
   ['slug', 'Proposed identifier slug', 'router-configuration'],
 ];
 
 function Submit() {
-  const [input, setInput] = useState<SourceInput>({ repository: '', revision: '', metadataPath: 'scroll.json', contentPath: 'SCROLL.md', slug: '' });
+  const [input, setInput] = useState<SourceInput>({ repository: '', revision: '', metadataPath: 'scroll.json', contentPath: 'SCROLL.md', packageRoot: '', slug: '' });
   const [entry, setEntry] = useState<Entry>();
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -162,10 +173,11 @@ function Submit() {
   const json = entry ? JSON.stringify(entry, null, 2) + '\n' : '';
   return <>
     <Heading label="Contribute">Submit a Scroll</Heading>
-    <p className="lead">Prepare a manifest for a signed revision in your public author repository.</p>
+    <p className="lead">Use <a href="#/scroll/249921293/engineering-scroll-authoring">Engineering Scroll Authoring</a> with your preferred compatible agent. Prepare an entry for the signed result here.</p>
     <div className="submit-layout"><form className="panel form" onSubmit={submit}>
-      {inputFields.map(([key, label, placeholder]) => <label key={key}>{label}<input required disabled={busy} placeholder={placeholder} value={input[key]} onChange={event => { setInput({ ...input, [key]: event.target.value }); setEntry(undefined); setStatus(''); }}/></label>)}
+      {inputFields.filter(([key]) => !input.packageRoot.trim() || !['metadataPath', 'contentPath'].includes(key)).map(([key, label, placeholder]) => <label key={key}>{label}<input required={key !== 'packageRoot'} disabled={busy} placeholder={placeholder} value={input[key]} onChange={event => { setInput({ ...input, [key]: event.target.value }); setEntry(undefined); setStatus(''); }}/></label>)}
       <button className="button primary" disabled={busy}>Generate manifest</button>
+      <p className="muted">Set the package root for version 2. Leave it empty to submit a legacy two-file scroll.</p>
       <p role="status">{status}</p>
     </form><section className="panel">
       <h2>Send a signed contribution</h2><ol>
@@ -183,7 +195,15 @@ function Submit() {
 function Specification() {
   return <>
     <Heading label="Format documentation">Engineering Scroll specification</Heading>
+    <div className="panel"><h2>Version 2.0.0</h2>
+      <p>Portable source-only packages, Agent Skills and immutable distribution.</p>
+      <div className="actions"><a href={base + 'specification/2.0.0/README.md'}>Read version 2.0.0</a>
+      <a href={base + 'schemas/manifest/2.0.0/schema.json'}>Manifest schema</a>
+      <a href="#/scroll/249921293/engineering-scroll-authoring">Open Engineering Scroll Authoring</a></div>
+      <details><summary>Read the specification</summary><Document>{packageSpec.replace(/^# .*\n+/, '')}</Document></details>
+    </div>
     <div className="panel">
+      <h2>Version 1.0.0</h2>
       <div className="actions"><Copy label="Copy Markdown template" value={scrollTemplate}/><button className="button" onClick={() => download('SCROLL.md', scrollTemplate)}>Download Markdown template</button>
         <button className="button" onClick={() => download('scroll.json', metadataTemplate, 'application/json')}>Download metadata template</button>
         <button className="button" onClick={() => download('scroll-metadata.schema.json', metadataSchema, 'application/schema+json')}>Download metadata schema</button></div>
