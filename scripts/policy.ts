@@ -18,6 +18,13 @@ export const delegations: readonly Delegation[] = [
 ];
 export const firstPartyOwner = 249921293;
 
+export function canSelfPublish(actor: number, paths: readonly string[]) {
+  return maintainers.has(actor) && paths.every(path => {
+    const owner = manifestPath.exec(path)?.[1];
+    return owner === String(actor) || owner === String(firstPartyOwner);
+  });
+}
+
 export function auth(ownerId: number, repositoryId: number, actor: number, grants = delegations) {
   return ownerId === actor || grants.some(grant =>
     grant.ownerId === ownerId && grant.repositoryId === repositoryId && grant.contributorId === actor);
