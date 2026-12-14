@@ -118,3 +118,6 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .88r
 .hljs-string, .hljs-attr { color: #a8cfaa }
 .hljs-comment { color: #acb1a3 }
 .hljs-number, .hljs-literal { color: #e5aa8b }
+
+.scroll-actions { align-items: flex-start }
+.scroll-primary { display: grid; gap: .3rem }
