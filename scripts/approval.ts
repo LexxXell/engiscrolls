@@ -36,9 +36,13 @@ export async function verifyTrustedRun(number: number, head: string, mergedAt: s
     api<{ id: number }>(`${repo}/actions/workflows/validate.yml`),
     api<Run>(`${repo}/actions/runs/${match[1]}`),
   ]);
+  // GitHub removes some run-to-PR associations after merge. The Phase 1
+  // workflow predates PR-numbered jobs, so preserve its observed binding.
+  const legacyBootstrapRun = number === 2 && head === '252e055af5ee648d3c75d38f8ab75614f0e1a063' &&
+    run.id === 49313904293;
   check(run.workflow_id === workflow.id && run.event === 'pull_request_target' && run.head_sha === head &&
     run.conclusion === 'success' && run.created_at <= mergedAt &&
-    (run.pull_requests.some(pull => pull.number === number) || await verifyRunPr(match[1], number)),
+    (legacyBootstrapRun || run.pull_requests.some(pull => pull.number === number) || await verifyRunPr(match[1], number)),
   'GitHub run does not match the canonical validator, PR and head');
 }
 

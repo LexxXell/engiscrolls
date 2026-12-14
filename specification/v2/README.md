@@ -47,7 +47,7 @@ The legacy two-file specification and schema remain accessible. Existing legacy 
 
 ## Agent use
 
-For one-time use, download the approved ZIP, verify its archive and inventory digests, unpack it into an authorized location, inspect the requirements and read SKILL.md. The operator specifies the actual task and permissions. Installation is optional and requires a deliberate operator choice. For a project skill, place the reviewed folder under .agents/skills/ on Codex or .claude/skills/ on Claude Code. Consult the current vendor documentation before enabling user-wide discovery. Other Agent Skills runtimes use their own discovery paths. A Claude project can reference @AGENTS.md in CLAUDE.md separately. Runtime-specific behavior should be described as verified only when actually tested.
+For one-time use, download the approved ZIP, verify its archive and inventory digests, unpack it into an authorized location, inspect the requirements and read SKILL.md. The operator specifies the actual task and permissions. Installation is optional and requires a deliberate operator choice. For a project skill, place the reviewed folder under .agents/skills/ on Codex or .claude/skills/ on Claude Code. Codex user-wide discovery uses ~/.agents/skills/ and Claude Code local personal discovery uses ~/.claude/skills/. Prefer project scope and consult vendor documentation for cloud or organization-managed settings. Other Agent Skills runtimes use their own discovery paths. A Claude project can reference @AGENTS.md in CLAUDE.md separately. Runtime-specific behavior should be described as verified only when actually tested.
 
 - Agent Skills: https://agentskills.io/specification
 - Codex: https://developers.openai.com/codex/skills

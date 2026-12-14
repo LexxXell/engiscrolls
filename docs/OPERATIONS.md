@@ -33,3 +33,5 @@ GitHub blocks this workflow's event by default on public repositories. In the En
 See [Governance](../GOVERNANCE.md) for the exact-head moderation comment and the separation between the review-only ruleset and non-bypassable branch protection. The public catalog classifies each approval. Use the existing commit-signature and Pages protections in both paths.
 
 The ZIP and SHA-256 are produced from the validated byte inventory, using a fixed archive timestamp and stable file order. The archive, checksum and inventory are placed under a Git-revision-and-digest URL. Build output is derived and is not committed. The static release carries the currently approved revision of each package. Save its ZIP and the inventory if an operator needs retention after a subsequent revision supersedes it.
+
+GitHub may omit the Actions run's pull request association after merge or for fork events. Current trusted jobs include the numeric pull request in the job name after binding the exact event head. The bootstrap PR used the previous workflow, so its observed PR, head and Actions run identifiers are pinned together and all other run, signature and approval checks still apply.
