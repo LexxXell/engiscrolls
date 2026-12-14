@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export const repo = '/repos/Patternity/engiscrolls';
 export const shaPattern = /^[a-f0-9]{40}$/;
@@ -7,7 +8,18 @@ export function check(value: unknown, message: string): asserts value {
 }
 
 export async function bounded(url: URL, max: number, headers: HeadersInit = {}): Promise<string> {
-  const response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(15000) });
+  let response: Response | undefined;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(15000) });
+      if (![429, 502, 503, 504].includes(response.status) || attempt === 2) break;
+      await response.body?.cancel();
+    } catch (error) {
+      if (attempt === 2) throw new Error(`Network request failed for ${url.hostname}${url.pathname}`, { cause: error });
+    }
+    await delay(250 * 2 ** attempt);
+  }
+  check(response, `No response from ${url.hostname}${url.pathname}`);
   check(response.ok && response.body, `GitHub returned HTTP ${response.status} for ${url.pathname}`);
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
