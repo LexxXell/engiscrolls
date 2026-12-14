@@ -105,7 +105,7 @@ test('real package distribution, versioned schemas, human documentation and appr
   const picture = page.getByRole('img', { name: 'From engineering evidence to a validated package' });
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(page.getByRole('link', { name: 'Maintainer self-approval' })).toBeVisible();
-  await page.getByText('Manual download and source', { exact: true }).click();
+  await page.getByText('Advanced options', { exact: true }).click();
   await expect(page.getByRole('link', { name: 'View Source', exact: true })).toHaveAttribute('href', /github\.com\/Patternity\/engineering-scroll-authoring\/commit\/[a-f0-9]{40}$/i);
   await page.getByRole('button', { name: 'View Skill', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Download SKILL.md' })).toBeVisible();
@@ -131,6 +131,15 @@ test('real package distribution, versioned schemas, human documentation and appr
   await page.getByRole('button', { name: 'Copy Scroll Link' }).click();
   await expect(page.getByRole('status')).toHaveText('Copied');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+  const archive = await page.getByRole('link', { name: 'Download Scroll', exact: true })
+    .evaluate((link: HTMLAnchorElement) => link.href);
+  const approvedRevision = new URL(await page.getByRole('link', { name: 'View Source', exact: true }).getAttribute('href') ?? '')
+    .pathname.split('/').at(-1);
+  const inventoryUrl = new URL('inventory.json', archive).href;
+  await page.getByRole('button', { name: 'Copy Agent Prompt' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(
+    `Use Engineering Scroll Authoring for my task. Retrieve or inspect the approved package at ${archive} (Git revision ${approvedRevision}). Verify its ZIP SHA-256 ${hash} and the extracted files against ${inventoryUrl}. Inspect requirements.json, establish the scope I authorize, and follow SKILL.md. Ask for my task or missing authorization before proceeding.`,
+  );
   expect(errors).toEqual([]);
 });
 
