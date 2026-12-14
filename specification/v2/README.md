@@ -1,6 +1,6 @@
-# Engineering Scroll 2.0.0
+# EngiScroll 2.0.0
 
-EngiScrolls publishes versioned specifications, indexes approved entries, validates integrity and provenance, moderates submissions, renders documentation and distributes immutable packages. Human operators and authorized agents do the engineering. Engineering Scroll Authoring teaches agents how to package future knowledge. The registry has no authoring editor, executable scroll language or execution service.
+EngiScrolls publishes versioned specifications, indexes approved entries, validates integrity and provenance, moderates submissions, renders documentation and distributes immutable packages. Human operators and authorized agents do the engineering. EngiScroll Onboarding teaches agents how to package future knowledge. The registry has no authoring editor, executable scroll language or execution service.
 
 ## Package layout
 
@@ -47,12 +47,16 @@ The legacy two-file specification and schema remain accessible. Existing legacy 
 
 ## Agent use
 
-For one-time use, select **Copy for Agent**, paste into your AI agent and describe your task. Select **Copy Link** to share the public Scroll URL instead. The link identifies the approved revision, package, checksum, inventory and skill entrypoint without JavaScript. An agent with the necessary permissions retrieves the approved ZIP, verifies its checksum and inventory, extracts it into an authorized location, checks the requirements and reads SKILL.md. If a capability is unavailable, the agent asks for the specific help it needs. **Download Package** is available for offline use. **View Source** opens the approved Git revision. Installation is optional and requires a deliberate operator choice. For a project skill, place the reviewed folder under .agents/skills/ on Codex or .claude/skills/ on Claude Code. Codex user-wide discovery uses ~/.agents/skills/ and Claude Code local personal discovery uses ~/.claude/skills/. Prefer project scope and consult vendor documentation for cloud or organization-managed settings. Other Agent Skills runtimes use their own discovery paths. A Claude project can reference @AGENTS.md in CLAUDE.md separately. Runtime-specific behavior should be described as verified only when actually tested.
+For one-time use, select **Copy for Agent**, paste into your AI agent and describe your task. Select **Copy Link** to share the public EngiScroll URL instead. The link identifies the approved revision, package, checksum, inventory and skill entrypoint without JavaScript. An agent with the necessary permissions retrieves the approved ZIP, verifies its checksum and inventory, extracts it into an authorized location, checks the requirements and reads SKILL.md. If a capability is unavailable, the agent asks for the specific help it needs. **Download Package** is available for offline use. **View Source** opens the approved Git revision. Installation is optional and requires a deliberate operator choice. For a project skill, place the reviewed folder under .agents/skills/ on Codex or .claude/skills/ on Claude Code. Codex user-wide discovery uses ~/.agents/skills/ and Claude Code local personal discovery uses ~/.claude/skills/. Prefer project scope and consult vendor documentation for cloud or organization-managed settings. Other Agent Skills runtimes use their own discovery paths. A Claude project can reference @AGENTS.md in CLAUDE.md separately. Runtime-specific behavior should be described as verified only when actually tested.
 
 - Agent Skills: https://agentskills.io/specification
 - Codex: https://developers.openai.com/codex/skills
 - Claude Code skills: https://code.claude.com/docs/en/skills
 - Claude Code memory and imports: https://code.claude.com/docs/en/memory
+
+## Community and agent permissions
+
+Follow the [community and agent operations guide](community.md) for EngiScroll Feedback, project attribution and account-bound local permissions. Authenticated social actions belong to GitHub.
 
 ## Optional execution handoff
 

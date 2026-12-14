@@ -1,7 +1,9 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Catalog, Scroll } from '../src/model';
 import { scrollPath } from '../src/catalog';
+import { onboardingId, type Resolution } from '../src/resolution';
+import { githubDiscovery, scrollTopic } from '../src/community-model';
 
 function escape(value: string) {
   return value.replace(/[&<>"']/g, char => ({
@@ -9,7 +11,7 @@ function escape(value: string) {
   })[char]!);
 }
 
-export function scrollPage(template: string, scroll: Scroll) {
+export async function scrollPage(template: string, scroll: Scroll) {
   if (scroll.entry.schemaVersion !== 2 || !scroll.package) return;
   const { entry, metadata, package: pkg } = scroll;
   const parent = pkg.archive.slice(0, -'package.zip'.length);
@@ -17,27 +19,46 @@ export function scrollPage(template: string, scroll: Scroll) {
   const href = (path: string) => escape(path);
   const content = `<main><h1>${title}</h1>
 <p>${escape(metadata.summary)}</p>
-<dl><dt>Scroll version</dt><dd>${escape(metadata.version)}</dd>
+<dl><dt>EngiScroll version</dt><dd>${escape(metadata.version)}</dd>
 <dt>Approved Git revision</dt><dd><a href="${href(entry.source.repository + '/commit/' + entry.source.revision)}">${entry.source.revision}</a></dd>
 <dt>Archive SHA-256</dt><dd><code>${pkg.sha256}</code></dd>
 <dt>Skill entrypoint inside the archive</dt><dd><code>${pkg.manifest.entrypoints.skill}</code></dd></dl>
 <ul><li><a href="${href(pkg.archive)}">Approved package ZIP</a></li>
 <li><a href="${href(parent + 'SHA256SUMS')}">Archive checksum</a></li>
 <li><a href="${href(parent + 'inventory.json')}">Inventory JSON</a></li>
-<li><a href="catalog.json">Catalog JSON</a></li></ul></main>`;
+<li><a href="catalog.json">Catalog JSON</a></li>
+<li><a href="agent-instructions.json">Agent instructions JSON</a></li>
+<li><a href="${href(parent + 'resolution.json')}">Approved package metadata JSON</a></li>
+<li><a href="onboarding.json">EngiScroll Onboarding metadata</a></li>
+<li><a href="${href(githubDiscovery(await scrollTopic(entry.id)))}">Discover projects for this EngiScroll on GitHub</a></li></ul></main>`;
   return template.replace('<head>', '<head><base href="../../../">')
     .replace('<title>EngiScrolls</title>', () => `<title>${title} · EngiScrolls</title>`)
     .replace('<div id="root"></div>', () => `<div id="root">${content}</div>`);
 }
 
-export function writeScrollPages(directory: string) {
+export async function writeScrollPages(directory: string) {
   const template = readFileSync(join(directory, 'index.html'), 'utf8');
   const catalog: Catalog = JSON.parse(readFileSync(join(directory, 'catalog.json'), 'utf8'));
   for (const scroll of catalog.scrolls) {
-    const page = scrollPage(template, scroll);
+    const page = await scrollPage(template, scroll);
     if (!page) continue;
     const target = join(directory, scrollPath(scroll.entry.id));
     mkdirSync(target, { recursive: true });
     writeFileSync(join(target, 'index.html'), page);
+    const resolution = readFileSync(join(directory, scroll.package!.archive.replace(/package\.zip$/, 'resolution.json')), 'utf8');
+    writeFileSync(join(target, 'package.json'), resolution);
+    if (scroll.entry.id === onboardingId) writeFileSync(join(directory, 'onboarding.json'), resolution);
   }
+  const packages = join(directory, 'packages', onboardingId);
+  if (!existsSync(packages)) return;
+  const releases: Resolution[] = [];
+  for (const revision of readdirSync(packages).sort()) {
+    if (!/^[a-f0-9]{40}$/.test(revision)) continue;
+    for (const digest of readdirSync(join(packages, revision)).sort()) {
+      if (!/^[a-f0-9]{64}$/.test(digest)) continue;
+      const path = join(packages, revision, digest, 'resolution.json');
+      if (existsSync(path)) releases.push(JSON.parse(readFileSync(path, 'utf8')));
+    }
+  }
+  writeFileSync(join(directory, 'onboarding-history.json'), JSON.stringify({ version: 1, releases }) + '\n');
 }

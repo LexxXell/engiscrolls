@@ -1,6 +1,7 @@
 import { readFile, mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { api, check, repo, shaPattern, type Account } from './github';
 import { canSelfPublish, contribution, git, manifestPath, readEntry } from './policy';
+import type { Entry } from '../src/model';
 import { makeCatalog, resolveScroll } from './build-catalog';
 import { verifyCommit } from './verify-signatures';
 
@@ -72,8 +73,9 @@ async function verifyMain(head: string) {
   git('merge-base', '--is-ancestor', bootstrap, head);
   const history = git('rev-list', '--first-parent', '--parents', '--reverse', `${bootstrap}..${head}`).trim();
   const evidence = new Map<string, { kind: Approval; link: string }>();
+  const revisions = new Map<string, Entry>();
   await verifyCommit(repo, bootstrap, 49353940);
-  if (!history) return evidence;
+  if (!history) return { evidence, revisions };
   for (const row of history.split('\n')) {
     const [merged, base, second, ...other] = row.split(' ');
     check(!other.length, 'Octopus merges are forbidden');
@@ -85,9 +87,15 @@ async function verifyMain(head: string) {
     }
     await verifyCommit(repo, merged, 'github-merge');
     const link = await approval(merged, base, second, paths);
-    for (const path of paths) evidence.set(path, link);
+    for (const path of paths) {
+      evidence.set(path, link);
+      if (git('ls-tree', merged, '--', path).trim()) {
+        const entry = readEntry(merged, path);
+        if (entry.schemaVersion === 2) revisions.set(entry.id + '@' + entry.source.revision, entry);
+      }
+    }
   }
-  return evidence;
+  return { evidence, revisions };
 }
 
 async function catalog() {
@@ -98,13 +106,23 @@ async function catalog() {
     check(manifestPath.test(path), 'Unexpected file in manifest tree');
     return readEntry(head, path);
   });
-  const evidence = process.env.ENGISCROLLS_PUBLISH === 'true' ? await verifyMain(head) : new Map<string, { kind: Approval; link: string }>();
+  const publishing = process.env.ENGISCROLLS_PUBLISH === 'true';
+  const verified = publishing ? await verifyMain(head) : undefined;
   await rm('public/packages', { recursive: true, force: true });
   const result = await makeCatalog(entries, async entry => {
-    const approvalLink = evidence.get(`manifest/${entry.id}.json`);
-    check(process.env.ENGISCROLLS_PUBLISH !== 'true' || approvalLink, 'Missing publication evidence for registry entry');
+    const approvalLink = verified?.evidence.get(`manifest/${entry.id}.json`);
+    check(!publishing || approvalLink, 'Missing publication evidence for registry entry');
     return { ...await resolveScroll(entry, undefined, true), approval: approvalLink?.link, approvalType: approvalLink?.kind };
   });
+  const active = new Map(entries.map(entry => [entry.id, entry.source.revision]));
+  for (const entry of verified?.revisions.values() ?? []) {
+    if (!active.has(entry.id) || active.get(entry.id) === entry.source.revision) continue;
+    try {
+      await resolveScroll(entry, undefined, true);
+    } catch {
+      console.warn(`Historical package unavailable: ${entry.id} @ ${entry.source.revision}`);
+    }
+  }
   await mkdir('public', { recursive: true });
   await writeFile('public/catalog.json.tmp', JSON.stringify(result) + '\n');
   await rename('public/catalog.json.tmp', 'public/catalog.json');

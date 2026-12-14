@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '37 5 * * *'
 permissions: {}
 concurrency:
   group: engiscrolls-pages
@@ -34,6 +36,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ENGISCROLLS_PUBLISH: 'true'
+      - name: Refresh public community metadata
+        run: timeout 120s npm run community
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - run: npm run build
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:

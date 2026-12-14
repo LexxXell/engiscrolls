@@ -2,7 +2,7 @@
 
 A curated registry of reusable engineering knowledge for AI agents. A project of [Patternity](https://github.com/Patternity).
 
-[Public catalog](https://patternity.github.io/engiscrolls/) · [Engineering Scroll specification](specification/README.md) · [Contributing](CONTRIBUTING.md)
+[Public catalog](https://patternity.github.io/engiscrolls/) · [EngiScroll Specification](specification/README.md) · [Contributing](CONTRIBUTING.md)
 
 Authors maintain standalone Markdown and JSON in their own repositories. EngiScrolls reviews independent registry records that pin a repository identity and a full signed commit SHA. GitHub Actions validates approved revisions and packages a static React site for GitHub Pages.
 
@@ -14,6 +14,10 @@ The platform, specification and templates are MIT-licensed. Authors retain owner
 
 ## Complete packages
 
-[Engineering Scroll 2.0.0](specification/v2/README.md) defines a portable source-only package with a standard Agent Skill and a human-readable README. EngiScrolls validates and distributes approved revisions. Agents do the engineering and authoring with [Engineering Scroll Authoring](https://github.com/Patternity/engineering-scroll-authoring). The [1.0.0 specification](specification/README.md) remains available.
+[EngiScroll 2.0.0](specification/v2/README.md) defines a portable source-only package with a standard Agent Skill and a human-readable README. EngiScrolls validates and distributes approved revisions. Agents do the engineering and authoring with [EngiScroll Onboarding](https://github.com/Patternity/engineering-scroll-authoring). The [1.0.0 specification](specification/README.md) remains available.
 
 Validate a local package with `npm run package:validate -- /path/to/scroll` from a reviewed EngiScrolls checkout after installing its locked dependencies. To consume a published scroll, verify the ZIP and inventory, review the requirements and give the package's SKILL.md to your agent in your own authorized workspace.
+
+## Community
+
+[Community Projects](https://patternity.github.io/engiscrolls/#/community) discovers GitHub repositories with the `engiscrolls` topic. See the [community and agent operations guide](specification/v2/community.md) for EngiScroll Feedback, local account-bound permissions and Built with EngiScrolls attribution. The site has no separate accounts.

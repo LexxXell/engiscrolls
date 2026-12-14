@@ -1,6 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
+import { AuthorProfile, CommunityProjects, ScrollCommunity, useCommunity } from './Community';
+import type { CommunitySnapshot } from './community-model';
 import { defaults, download, filterScrolls, safeLink, scrollPath, type Filters } from './catalog';
 import type { SourceInput } from './submit';
 import { initialCategories, registry, type Catalog, type Entry, type Scroll } from './model';
@@ -14,7 +16,7 @@ import './style.css';
 const base = import.meta.env.BASE_URL;
 const PackageDetail = lazy(() => import('./PackageDetail'));
 const contribution = registry + '/blob/main/CONTRIBUTING.md';
-const routes = [['/', 'Home'], ['/catalog', 'Catalog'], ['/specification', 'Specification'], ['/about', 'About']];
+const routes = [['/', 'Home'], ['/catalog', 'Catalog'], ['/community', 'Community Projects'], ['/specification', 'Specification'], ['/about', 'About']];
 const currentRoute = () => {
   const path = window.location.pathname.slice(new URL(document.baseURI).pathname.length);
   return window.location.hash.slice(1) || (path.startsWith('scroll/') ? '/' + path.replace(/\/$/, '') : '/');
@@ -44,11 +46,11 @@ function Home() {
         <p className="eyebrow">Patternity · Open registry</p>
         <h1>Engineering knowledge<br/>built to be <em>reused.</em></h1>
         <p className="lead">EngiScrolls is a curated registry of reusable engineering knowledge for AI agents.</p>
-        <div className="actions"><a className="button primary" href="#/catalog">Explore Scrolls <span aria-hidden="true">→</span></a><a className="button" href="#/submit">Submit a Scroll</a></div>
+        <div className="actions"><a className="button primary" href="#/catalog">Explore EngiScrolls <span aria-hidden="true">→</span></a><a className="button" href="#/submit">Submit an EngiScroll</a></div>
       </div>
       <div className="blueprint" aria-hidden="true">
         <div className="diagram"><span className="corner top-left"/><span className="corner top-right"/><span className="corner bottom-left"/><span className="corner bottom-right"/><img src={base + 'mark.svg'} alt=""/><span className="diagram-axis axis-x"/><span className="diagram-axis axis-y"/></div>
-        <div className="diagram-caption"><span>ENGINEERING SCROLL</span><span>SPEC 1.0.0</span></div>
+        <div className="diagram-caption"><span>ENGISCROLL</span><span>SPEC 1.0.0</span></div>
       </div>
     </section>
     <section className="home-guide" aria-label="Using EngiScrolls">
@@ -72,11 +74,11 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
   };
   function update(key: keyof Filters, value: string) { setFilters(previous => ({ ...previous, [key]: value })); }
   return <>
-    <Heading label="Discovery">Scroll catalog</Heading>
+    <Heading label="Discovery">EngiScroll catalog</Heading>
     <p className="lead">Find an approved revision for your engineering task.</p>
     <div className="filters">
       <label className="search">Search catalog<input type="search" value={filters.query} onChange={event => update('query', event.target.value)} placeholder="Title, author, platform, or keyword"/></label>
-      {(Object.keys(options) as (keyof typeof options)[]).map(key => <label key={key} htmlFor={'filter-' + key}><span>{key === 'type' ? 'Scroll type' : key[0].toUpperCase() + key.slice(1)}</span>
+      {(Object.keys(options) as (keyof typeof options)[]).map(key => <label key={key} htmlFor={'filter-' + key}><span>{key === 'type' ? 'EngiScroll type' : key[0].toUpperCase() + key.slice(1)}</span>
         <select id={'filter-' + key} value={filters[key]} onChange={event => update(key, event.target.value)}>
           <option value="">All</option>{[...new Set(options[key])].sort().map(option => <option key={option}>{option}</option>)}
         </select></label>)}
@@ -85,7 +87,7 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
     </div>
     {state.status === 'loading' && <p role="status">Loading catalog…</p>}
     {state.status === 'error' && <div className="notice" role="alert"><p>The catalog could not be loaded.</p><button className="button" onClick={retry}>Try again</button></div>}
-    {state.status === 'ready' && !visible.length && <section className="notice"><h2>{items.length ? 'No matching scrolls' : 'The registry is open'}</h2><p>{items.length ? 'Change or reset your filters to see more entries.' : 'The first scroll will appear here after its signed revision passes registry validation and maintainer review.'}</p>{!items.length && <a href="#/submit">Submit a Scroll →</a>}</section>}
+    {state.status === 'ready' && !visible.length && <section className="notice"><h2>{items.length ? 'No matching EngiScrolls' : 'The registry is open'}</h2><p>{items.length ? 'Change or reset your filters to see more entries.' : 'The first EngiScroll will appear here after its signed revision passes registry validation and maintainer review.'}</p>{!items.length && <a href="#/submit">Submit an EngiScroll →</a>}</section>}
     <div className="results">{visible.map(scroll => <article key={scroll.entry.id} className="result">
       <p className="eyebrow">{scroll.metadata.type} · v{scroll.metadata.version}</p>
       <h2><a href={scroll.package ? base + scrollPath(scroll.entry.id) : '#/scroll/' + scroll.entry.id}>{scroll.metadata.title}</a></h2>
@@ -103,11 +105,12 @@ function Document({ children, revisionRoot }: { children: string; revisionRoot?:
   }}>{children}</Markdown></div>;
 }
 
-function Detail({ state, id }: { state: CatalogState; id: string }) {
+function Detail({ state, id, community }: { state: CatalogState; id: string; community?: CommunitySnapshot }) {
   if (state.status !== 'ready') return <div className="notice" role="status">{state.status === 'loading' ? 'Loading scroll…' : 'The catalog could not be loaded.'} <a href="#/catalog">Back to catalog</a></div>;
   const scroll = state.data.scrolls.find(item => item.entry.id === id);
-  if (!scroll) return <div className="notice"><h1>Scroll not found</h1><p>This identifier has no published revision in the catalog.</p><a href="#/catalog">Back to catalog</a></div>;
+  if (!scroll) return <div className="notice"><h1>EngiScroll not found</h1><p>This identifier has no published revision in the catalog.</p><a href="#/catalog">Back to catalog</a></div>;
   const { entry, metadata: m } = scroll;
+  const social = <ScrollCommunity scroll={scroll} scrolls={state.data.scrolls} snapshot={community}/>;
   if (entry.schemaVersion === 2) return <>
     <a href="#/catalog">← Back to catalog</a>
     <Heading label={m.type + ' · v' + m.version}>{m.title}</Heading>
@@ -115,6 +118,7 @@ function Detail({ state, id }: { state: CatalogState; id: string }) {
     <Suspense fallback={<p role="status">Loading package…</p>}>
       {scroll.package ? <PackageDetail key={scroll.entry.id} scroll={scroll}/> : <p role="alert">Package unavailable.</p>}
     </Suspense>
+    {social}
   </>;
   const source = entry.source;
   const revision = source.repository + '/commit/' + source.revision;
@@ -131,11 +135,10 @@ function Detail({ state, id }: { state: CatalogState; id: string }) {
     <p className="lead">{m.description || m.summary}</p>
     <p>{m.authors.join(', ')} · <a href={'https://github.com/' + entry.owner.login}>@{entry.owner.login}</a></p>
     <div className="actions">
-      <Copy label="Copy Scroll" value={scroll.markdown}/>
-      <button className="button" onClick={() => download(m.id + '.md', scroll.markdown)}>Download Scroll</button>
+      <Copy label="Copy EngiScroll" value={scroll.markdown}/>
+      <button className="button" onClick={() => download(m.id + '.md', scroll.markdown)}>Download EngiScroll</button>
       <a className="button" href={source.repository}>View Source Repository</a>
       <a className="button" href={revision}>View Approved Revision</a>
-      <a className="button" href={registry + '/issues/new?title=' + encodeURIComponent('Scroll report: ' + entry.id)}>Report an Issue</a>
     </div>
     <section className="panel"><h2>Revision and evidence</h2>
       <dl><dt>Commit</dt><dd><code>{source.revision}</code></dd><dt>Content SHA-256</dt><dd><code>{scroll.sha256}</code></dd>
@@ -148,7 +151,8 @@ function Detail({ state, id }: { state: CatalogState; id: string }) {
       <a href={root + source.metadataPath}>Metadata at approved revision</a>
       {m.links?.map(link => safeLink(link.url) && <p key={link.url}><a href={safeLink(link.url)}>{link.label}</a></p>)}
     </section>
-    <article className="panel"><h2>Scroll content</h2><p className="muted">Review the instructions and authorize their scope before using this scroll with an agent. For supporting files, check the tree at the approved revision.</p><Document revisionRoot={root}>{scroll.markdown}</Document></article>
+    <article className="panel"><h2>EngiScroll content</h2><p className="muted">Review the instructions and authorize their scope before using this scroll with an agent. For supporting files, check the tree at the approved revision.</p><Document revisionRoot={root}>{scroll.markdown}</Document></article>
+    {social}
   </>;
 }
 
@@ -157,7 +161,7 @@ const inputFields: [keyof SourceInput, string, string][] = [
   ['revision', 'Source commit SHA', '40 lowercase hexadecimal characters'],
   ['packageRoot', 'Package root', '. for the repository root'],
   ['metadataPath', 'Metadata path', 'scroll.json'],
-  ['contentPath', 'Scroll content path', 'SCROLL.md'],
+  ['contentPath', 'EngiScroll content path', 'SCROLL.md'],
   ['slug', 'Proposed identifier slug', 'router-configuration'],
 ];
 
@@ -175,8 +179,8 @@ function Submit() {
   }
   const json = entry ? JSON.stringify(entry, null, 2) + '\n' : '';
   return <>
-    <Heading label="Contribute">Submit a Scroll</Heading>
-    <p className="lead">Use <a href={base + scrollPath('249921293/engineering-scroll-authoring')}>Engineering Scroll Authoring</a> with your preferred compatible agent. Prepare an entry for the signed result here.</p>
+    <Heading label="Contribute">Submit an EngiScroll</Heading>
+    <p className="lead">Use <a href={base + scrollPath('249921293/engineering-scroll-authoring')}>EngiScroll Onboarding</a> with your preferred compatible agent. Prepare an entry for the signed result here.</p>
     <div className="submit-layout"><form className="panel form" onSubmit={submit}>
       {inputFields.filter(([key]) => !input.packageRoot.trim() || !['metadataPath', 'contentPath'].includes(key)).map(([key, label, placeholder]) => <label key={key}>{label}<input required={key !== 'packageRoot'} disabled={busy} placeholder={placeholder} value={input[key]} onChange={event => { setInput({ ...input, [key]: event.target.value }); setEntry(undefined); setStatus(''); }}/></label>)}
       <button className="button primary" disabled={busy}>Generate manifest</button>
@@ -197,12 +201,12 @@ function Submit() {
 
 function Specification() {
   return <>
-    <Heading label="Format documentation">Engineering Scroll specification</Heading>
+    <Heading label="Format documentation">EngiScroll Specification</Heading>
     <div className="panel"><h2>Version 2.0.0</h2>
       <p>Portable source-only packages, Agent Skills and immutable distribution.</p>
       <div className="actions"><a href={base + 'specification/2.0.0/README.md'}>Read version 2.0.0</a>
       <a href={base + 'schemas/manifest/2.0.0/schema.json'}>Manifest schema</a>
-      <a href={base + scrollPath('249921293/engineering-scroll-authoring')}>Open Engineering Scroll Authoring</a></div>
+      <a href={base + scrollPath('249921293/engineering-scroll-authoring')}>Open EngiScroll Onboarding</a></div>
       <details><summary>Read the specification</summary><Document>{packageSpec.replace(/^# .*\n+/, '')}</Document></details>
     </div>
     <div className="panel">
@@ -232,6 +236,8 @@ function App() {
   const [state, setState] = useState<CatalogState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const main = useRef<HTMLElement>(null);
+  const community = useCommunity();
+  const scrolls = state.status === 'ready' ? state.data.scrolls : [];
   useEffect(() => {
     function routeChange() { setRoute(currentRoute()); window.scrollTo(0, 0); main.current?.focus(); }
     window.addEventListener('hashchange', routeChange);
@@ -256,7 +262,10 @@ function App() {
     </div></header>
     <main className="shell main" id="main-content" tabIndex={-1} ref={main}>
       {route === '/' ? <Home/> : route === '/catalog' ? <CatalogPage state={state} retry={() => { setState({ status: 'loading' }); setAttempt(attempt + 1); }}/> :
-        route.startsWith('/scroll/') ? <Detail state={state} id={route.slice('/scroll/'.length)}/> :
+        route.startsWith('/scroll/') ? <Detail state={state} id={route.slice('/scroll/'.length)} community={community}/> :
+        route === '/community' ? <CommunityProjects snapshot={community} scrolls={scrolls}/> :
+        /^\/authors\/[1-9][0-9]*$/.test(route) ? state.status === 'loading' ? <p role="status">Loading author…</p> :
+          <AuthorProfile id={route.slice('/authors/'.length)} snapshot={community} scrolls={scrolls}/> :
         route === '/submit' ? <Submit/> : route === '/specification' ? <Specification/> :
         route === '/about' ? <About/> : <div className="notice"><h1>Page not found</h1><a href="#/">Return home</a></div>}
     </main>

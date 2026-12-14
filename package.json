@@ -15,7 +15,9 @@
     "validate": "tsx scripts/cli.ts validate",
     "test:browser": "playwright test",
     "preview": "vite preview",
-    "package:validate": "tsx scripts/package-cli.ts"
+    "package:validate": "tsx scripts/package-cli.ts",
+    "community": "tsx scripts/community-cli.ts",
+    "agent": "tsx scripts/agent-cli.ts"
   },
   "repository": {
     "type": "git",

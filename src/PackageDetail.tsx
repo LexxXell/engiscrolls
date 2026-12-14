@@ -13,6 +13,8 @@ import yaml from 'highlight.js/lib/languages/yaml';
 import { download, safeLink, scrollPath } from './catalog';
 import { localReference } from './package-model';
 import type { Scroll } from './model';
+import { site } from './community-model';
+import { promptBootstrap } from './resolution';
 
 export const markdownCapabilities = {
   '1.0.0': { tables: false, syntaxHighlighting: false, localImages: false },
@@ -47,7 +49,8 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
   async function copyPrompt() {
     const absolute = new URL(archive, document.baseURI).href;
     const inventory = new URL('inventory.json', absolute).href;
-    const prompt = `Use ${pkg.manifest.title} for my task. Retrieve or inspect the approved package at ${absolute} (Git revision ${source.revision}). Verify its ZIP SHA-256 ${pkg.sha256} and the extracted files against ${inventory}. Inspect requirements.json, establish the scope I authorize, and follow SKILL.md. Ask for my task or missing authorization before proceeding.`;
+    const resolution = new URL('resolution.json', absolute).href;
+    const prompt = `${promptBootstrap(scroll.entry.id)}\n\nUse ${pkg.manifest.title} for my task. Retrieve or inspect the approved package at ${absolute} (Git revision ${source.revision}). Verify its ZIP SHA-256 ${pkg.sha256} and the extracted files against ${inventory}. Inspect requirements.json, establish the scope I authorize, and follow SKILL.md. Ask for my task or missing authorization before proceeding. Target EngiScroll ID: ${scroll.entry.id}. Approved metadata with inventory SHA-256: ${resolution}. Apply the official EngiScroll Feedback and project attribution instructions at ${site}agent-instructions.json within my permissions.`;
     try { await navigator.clipboard.writeText(prompt); setStatus('Copied'); }
     catch { setStatus('Clipboard unavailable. Use the package and checksum links.'); }
   }
@@ -58,7 +61,7 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
   }
 
   return <>
-    <div className="actions scroll-actions" role="group" aria-label="Scroll actions">
+    <div className="actions scroll-actions" role="group" aria-label="EngiScroll actions">
       <div className="scroll-primary">
         <button className="button primary" aria-describedby="copy-for-agent-help" onClick={copyPrompt}>Copy for Agent</button>
         <span className="muted" id="copy-for-agent-help">Paste into your AI agent and describe your task.</span>
