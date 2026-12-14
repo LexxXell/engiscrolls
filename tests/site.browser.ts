@@ -14,6 +14,7 @@ test('public navigation, catalog controls, empty detail refresh and templates', 
   page.on('response', response => {
     if (response.status() >= 400 && response.url().startsWith(new URL(page.url()).origin)) errors.push(response.url());
   });
+  if (!realPublished) await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
   await page.goto('./');
   await expect(page.getByRole('heading', { name: /Engineering knowledge/ })).toBeVisible();
   await page.getByRole('link', { name: 'Explore EngiScrolls' }).click();
@@ -82,6 +83,7 @@ test('mobile layout, manifest generation and catalog retry', async ({ page }) =>
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('could not be loaded');
   await page.unroute('**/catalog.json');
+  if (!realPublished) await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
   await page.getByRole('button', { name: 'Try again' }).click();
   if (realPublished) await expect(page.getByRole('link', { name: 'EngiScroll Onboarding', exact: true })).toBeVisible();
   else await expect(page.getByRole('heading', { name: 'The registry is open' })).toBeVisible();
@@ -245,4 +247,29 @@ test('public community surfaces link to GitHub without inventing results', async
   await page.getByRole('link', { name: /Author profile/ }).click();
   await expect(page).toHaveURL(/#\/authors\/249921293$/);
   await expect(page.getByRole('link', { name: 'EngiScroll Onboarding', exact: true })).toBeVisible();
+});
+
+test('approved Onboarding metadata and a pinned target prompt are publicly discoverable', async ({ page, context, request }) => {
+  test.skip(!realPublished, 'Requires the released Onboarding package');
+  const current = await request.get('./onboarding.json');
+  expect(current.ok()).toBe(true);
+  const metadata = await current.json();
+  expect(metadata.id).toBe(onboardingId);
+  expect(metadata.release).toBe('2.0.0');
+  expect(metadata.skill).toBe('SKILL.md');
+  expect(metadata.inventorySha256).toMatch(/^[a-f0-9]{64}$/);
+  const inventory = await request.get(metadata.inventory);
+  expect(inventory.ok()).toBe(true);
+  expect(createHash('sha256').update(await inventory.body()).digest('hex')).toBe(metadata.inventorySha256);
+  const history = await request.get('./onboarding-history.json');
+  expect(history.ok()).toBe(true);
+  expect((await history.json()).releases.some((item: { release: string }) => item.release === '1.0.2')).toBe(true);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('./scroll/49353940/linecore-led-games-scroll/');
+  await page.getByRole('button', { name: 'Copy for Agent' }).click();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  expect(prompt).toContain('https://patternity.github.io/engiscrolls/onboarding.json');
+  expect(prompt).toContain('633ba56c9729ba1b066ee823509d57f062f14acf');
+  expect(prompt).toContain('Target EngiScroll ID: 49353940/linecore-led-games-scroll');
+  expect(prompt).toContain('Approved metadata with inventory SHA-256');
 });
