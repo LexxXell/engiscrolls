@@ -58,9 +58,12 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
   }
 
   return <>
-    <div className="actions" role="group" aria-label="Scroll actions">
-      <button className="button primary" onClick={copyPrompt}>Copy Agent Prompt</button>
-      <button className="button" onClick={copyLink}>Copy Scroll Link</button>
+    <div className="actions scroll-actions" role="group" aria-label="Scroll actions">
+      <div className="scroll-primary">
+        <button className="button primary" aria-describedby="copy-for-agent-help" onClick={copyPrompt}>Copy for Agent</button>
+        <span className="muted" id="copy-for-agent-help">Paste into your AI agent and describe your task.</span>
+      </div>
+      <button className="button" onClick={copyLink}>Copy Link</button>
       <a className="button" href={archive} download={pkg.manifest.id + '.zip'}>Download Package</a>
       <a className="button" href={revision}>View Source</a>
       {status && <span role="status">{status}</span>}

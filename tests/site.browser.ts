@@ -106,8 +106,10 @@ test('real package distribution, versioned schemas, human documentation and appr
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(page.getByRole('link', { name: 'Maintainer self-approval' })).toBeVisible();
   const actions = page.getByRole('group', { name: 'Scroll actions' });
-  await expect(actions.locator('button, a')).toHaveText(['Copy Agent Prompt', 'Copy Scroll Link', 'Download Package', 'View Source']);
-  await expect(actions.locator('.primary')).toHaveText('Copy Agent Prompt');
+  await expect(actions.locator('button, a')).toHaveText(['Copy for Agent', 'Copy Link', 'Download Package', 'View Source']);
+  await expect(actions.locator('.primary')).toHaveText('Copy for Agent');
+  await expect(actions.getByRole('button', { name: 'Copy for Agent' }))
+    .toHaveAccessibleDescription('Paste into your AI agent and describe your task.');
   await expect(page.getByRole('link', { name: 'View Source', exact: true })).toHaveAttribute('href', /github\.com\/Patternity\/engineering-scroll-authoring\/commit\/[a-f0-9]{40}$/i);
   await page.getByRole('button', { name: 'Agent Skill', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Download SKILL.md' })).toBeVisible();
@@ -130,7 +132,7 @@ test('real package distribution, versioned schemas, human documentation and appr
     expect(contents[file.path].length).toBe(file.size);
     expect(createHash('sha256').update(contents[file.path]).digest('hex')).toBe(file.sha256);
   }
-  await page.getByRole('button', { name: 'Copy Scroll Link' }).click();
+  await page.getByRole('button', { name: 'Copy Link' }).click();
   await expect(page.getByRole('status')).toHaveText('Copied');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
   const archive = await page.getByRole('link', { name: 'Download Package', exact: true })
@@ -138,7 +140,7 @@ test('real package distribution, versioned schemas, human documentation and appr
   const approvedRevision = new URL(await page.getByRole('link', { name: 'View Source', exact: true }).getAttribute('href') ?? '')
     .pathname.split('/').at(-1);
   const inventoryUrl = new URL('inventory.json', archive).href;
-  await page.getByRole('button', { name: 'Copy Agent Prompt' }).click();
+  await page.getByRole('button', { name: 'Copy for Agent' }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(
     `Use Engineering Scroll Authoring for my task. Retrieve or inspect the approved package at ${archive} (Git revision ${approvedRevision}). Verify its ZIP SHA-256 ${hash} and the extracted files against ${inventoryUrl}. Inspect requirements.json, establish the scope I authorize, and follow SKILL.md. Ask for my task or missing authorization before proceeding.`,
   );
