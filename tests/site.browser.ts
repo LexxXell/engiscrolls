@@ -105,9 +105,11 @@ test('real package distribution, versioned schemas, human documentation and appr
   const picture = page.getByRole('img', { name: 'From engineering evidence to a validated package' });
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(page.getByRole('link', { name: 'Maintainer self-approval' })).toBeVisible();
-  await page.getByText('Advanced options', { exact: true }).click();
+  const actions = page.getByRole('group', { name: 'Scroll actions' });
+  await expect(actions.locator('button, a')).toHaveText(['Copy Agent Prompt', 'Copy Scroll Link', 'Download Package', 'View Source']);
+  await expect(actions.locator('.primary')).toHaveText('Copy Agent Prompt');
   await expect(page.getByRole('link', { name: 'View Source', exact: true })).toHaveAttribute('href', /github\.com\/Patternity\/engineering-scroll-authoring\/commit\/[a-f0-9]{40}$/i);
-  await page.getByRole('button', { name: 'View Skill', exact: true }).click();
+  await page.getByRole('button', { name: 'Agent Skill', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Download SKILL.md' })).toBeVisible();
   await page.getByRole('button', { name: 'Methodology', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Acceptance criteria' })).toBeVisible();
@@ -117,7 +119,7 @@ test('real package distribution, versioned schemas, human documentation and appr
   const approved: { path: string; size: number; sha256: string }[] = await inventory.json();
   const sum = await request.get((await page.getByRole('link', { name: 'Archive checksum' }).getAttribute('href'))!);
   const event = page.waitForEvent('download');
-  await page.getByRole('link', { name: 'Download Scroll', exact: true }).click();
+  await page.getByRole('link', { name: 'Download Package', exact: true }).click();
   const zip = await readFile((await (await event).path())!);
   const hash = createHash('sha256').update(zip).digest('hex');
   expect(await sum.text()).toBe(hash + '  package.zip\n');
@@ -131,7 +133,7 @@ test('real package distribution, versioned schemas, human documentation and appr
   await page.getByRole('button', { name: 'Copy Scroll Link' }).click();
   await expect(page.getByRole('status')).toHaveText('Copied');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
-  const archive = await page.getByRole('link', { name: 'Download Scroll', exact: true })
+  const archive = await page.getByRole('link', { name: 'Download Package', exact: true })
     .evaluate((link: HTMLAnchorElement) => link.href);
   const approvedRevision = new URL(await page.getByRole('link', { name: 'View Source', exact: true }).getAttribute('href') ?? '')
     .pathname.split('/').at(-1);

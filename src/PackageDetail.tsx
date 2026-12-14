@@ -54,25 +54,17 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
 
   async function copyLink() {
     try { await navigator.clipboard.writeText(publicLink); setStatus('Copied'); }
-    catch { setStatus('Clipboard unavailable. Copy the address from the Scroll link.'); }
+    catch { setStatus('Clipboard unavailable. Copy the page address.'); }
   }
 
   return <>
-    <p>Share this Scroll link with your agent and describe your task.</p>
-    <div className="actions">
-      <button className="button primary" onClick={copyLink}>Copy Scroll Link</button>
+    <div className="actions" role="group" aria-label="Scroll actions">
+      <button className="button primary" onClick={copyPrompt}>Copy Agent Prompt</button>
+      <button className="button" onClick={copyLink}>Copy Scroll Link</button>
+      <a className="button" href={archive} download={pkg.manifest.id + '.zip'}>Download Package</a>
+      <a className="button" href={revision}>View Source</a>
       {status && <span role="status">{status}</span>}
     </div>
-    <details className="panel">
-      <summary>Advanced options</summary>
-      <div className="actions">
-        <button className="button" onClick={copyPrompt}>Copy Agent Prompt</button>
-        <a className="button" href={publicLink}>Open Scroll link</a>
-        <a className="button" href={archive} download={pkg.manifest.id + '.zip'}>Download Scroll</a>
-        <button className="button" onClick={() => setDocument('skill')}>View Skill</button>
-        <a className="button" href={revision}>View Source</a>
-      </div>
-    </details>
     <div className="package-nav" aria-label="Package documents">
       {(Object.keys(documents) as OpenDocument[]).map(key =>
         <button key={key} className="button" aria-pressed={activeDocument === key} onClick={() => setDocument(key)}>{documents[key]}</button>)}

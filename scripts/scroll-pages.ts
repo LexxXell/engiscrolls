@@ -16,7 +16,6 @@ export function scrollPage(template: string, scroll: Scroll) {
   const title = escape(metadata.title);
   const href = (path: string) => escape(path);
   const content = `<main><h1>${title}</h1>
-<p>Share this Scroll link with your agent and describe your task. The agent can check and open the approved package within the scope you authorize.</p>
 <p>${escape(metadata.summary)}</p>
 <dl><dt>Scroll version</dt><dd>${escape(metadata.version)}</dd>
 <dt>Approved Git revision</dt><dd><a href="${href(entry.source.repository + '/commit/' + entry.source.revision)}">${entry.source.revision}</a></dd>
